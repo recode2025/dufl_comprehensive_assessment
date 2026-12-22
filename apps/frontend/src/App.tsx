@@ -11,11 +11,13 @@ const StudentHome = lazy(() => import('./pages/student/Home'));
 const Apply = lazy(() => import('./pages/student/Apply'));
 const MyApplications = lazy(() => import('./pages/student/Applications'));
 const MyScore = lazy(() => import('./pages/student/Score'));
+const MyTranscript = lazy(() => import('./pages/student/Transcript'));
 const FirstReview = lazy(() => import('./pages/leader/FirstReview'));
 const Dashboard = lazy(() => import('./pages/admin/Dashboard'));
 const Batches = lazy(() => import('./pages/admin/Batches'));
 const Students = lazy(() => import('./pages/admin/Students'));
 const Grades = lazy(() => import('./pages/admin/Grades'));
+const TranscriptsAdmin = lazy(() => import('./pages/admin/Transcripts'));
 const Rules = lazy(() => import('./pages/admin/Rules'));
 const SecondReview = lazy(() => import('./pages/admin/SecondReview'));
 const Calc = lazy(() => import('./pages/admin/Calc'));
@@ -92,6 +94,7 @@ export default function App() {
         <Route path="apply" element={<Apply />} />
         <Route path="applications" element={<MyApplications />} />
         <Route path="score" element={<MyScore />} />
+        <Route path="transcript" element={<MyTranscript />} />
       </Route>
 
       {/* —— 班委 + 管理端（桌面优先） —— */}
@@ -101,6 +104,7 @@ export default function App() {
         <Route path="batches" element={<RoleGate roles={['GRADE_ADMIN']}><Batches /></RoleGate>} />
         <Route path="students" element={<RoleGate roles={['GRADE_ADMIN']}><Students /></RoleGate>} />
         <Route path="grades" element={<RoleGate roles={['GRADE_ADMIN']}><Grades /></RoleGate>} />
+        <Route path="transcripts" element={<RoleGate roles={['GRADE_ADMIN']}><TranscriptsAdmin /></RoleGate>} />
         <Route path="rules" element={<RoleGate roles={['GRADE_ADMIN']}><Rules /></RoleGate>} />
         <Route path="review-first" element={<RoleGate roles={['CLASS_LEADER', 'GRADE_ADMIN']}><FirstReview /></RoleGate>} />
         <Route path="review" element={<RoleGate roles={['GRADE_ADMIN']}><SecondReview /></RoleGate>} />

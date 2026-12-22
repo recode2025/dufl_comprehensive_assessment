@@ -113,6 +113,50 @@ describe('综测计算引擎（口径单测）', () => {
     expect(picked[0].scoreValue).toBe(80);
   });
 
+  test('缺考/取消考试资格 + 补考：综测不取补考成绩，保留首次扣分', () => {
+    for (const flag of ['缺考', '取消考试资格']) {
+      const r = computeStudent(
+        { id: 's1', enrollStatus: 'NORMAL' },
+        [
+          course({ courseCode: 'C1', courseName: '高数', credit: 4, scoreValue: null, scoreFlag: flag, examType: '期末考试' }),
+          course({ courseCode: 'C1', courseName: '高数', credit: 4, scoreValue: 75, examType: '补考' }),
+        ],
+        [],
+        DEFAULT_ENGINE_OPTIONS,
+      );
+      expect(r.flags).not.toContain('AUTO_PICKED_MULTI_LINE');
+      expect(r.academicWeighted).toBe(0);
+      expect(r.academicFailPenalty).toBe(1);
+    }
+  });
+
+  test('缓考未出成绩 + 补考：补考视为第一次成绩，正常计算综测且不扣分', () => {
+    const r = computeStudent(
+      { id: 's1', enrollStatus: 'NORMAL' },
+      [
+        course({ courseCode: 'C1', courseName: '高数', credit: 4, scoreValue: null, scoreFlag: '缓考', examType: '期末考试' }),
+        course({ courseCode: 'C1', courseName: '高数', credit: 4, scoreValue: 80, examType: '补考' }),
+      ],
+      [],
+      DEFAULT_ENGINE_OPTIONS,
+    );
+    expect(r.flags).not.toContain('AUTO_PICKED_MULTI_LINE');
+    expect(r.flags).not.toContain('PENDING_DEFERRED');
+    expect(r.academicWeighted).toBe(60); // 80 * 0.75
+    expect(r.academicFailPenalty).toBe(0);
+  });
+
+  test('仅有一条补考行（等效缓考首次参加）：正常计入综测', () => {
+    const r = computeStudent(
+      { id: 's1', enrollStatus: 'NORMAL' },
+      [course({ courseCode: 'C1', courseName: '高数', credit: 4, scoreValue: 84, examType: '补考' })],
+      [],
+      DEFAULT_ENGINE_OPTIONS,
+    );
+    expect(r.flags).not.toContain('AUTO_PICKED_MULTI_LINE');
+    expect(r.academicWeighted).toBe(63); // 84 * 0.75
+  });
+
   test('品德：基础9 + 封顶15 + 不足9 flag', () => {
     const r = computeStudent(
       { id: 's', enrollStatus: 'NORMAL' },

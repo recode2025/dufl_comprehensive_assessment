@@ -63,12 +63,14 @@ describe('班级及年级数据范围', () => {
       student: { findFirst: jest.fn().mockResolvedValue(null) },
       applicationAttachment: { findFirst: jest.fn().mockResolvedValue(null) },
       materialPackage: { findFirst: jest.fn().mockResolvedValue(null) },
+      gradeReplacementRequest: { findFirst: jest.fn().mockResolvedValue(null) },
       fileObject: { findFirst: jest.fn().mockResolvedValue(null) },
     };
     const controller = new FilesController(prisma as any, {} as any, {} as any, {} as any);
     await expect((controller as any).assertAccess(admin, 'other', 'file')).rejects.toThrow();
     expect(prisma.student.findFirst).toHaveBeenCalledWith({ where: { userId: 'other', grade: 2025 }, select: { id: true } });
     expect(prisma.applicationAttachment.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { fileId: 'file', application: { student: { grade: 2025 } } } }));
+    expect(prisma.gradeReplacementRequest.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: { proofFileId: 'file', student: { grade: 2025 } } }));
     prisma.student.findFirst.mockResolvedValue({ id: 's' });
     await expect((controller as any).assertAccess(admin, 'other', 'file')).resolves.toBeUndefined();
   });

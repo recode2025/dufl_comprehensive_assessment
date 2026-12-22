@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { Alert, App, Button, Card, Empty, Input, List, Modal, Space, Tag, Typography } from 'antd';
 import {
   CrownOutlined,
   ExclamationCircleOutlined,
   FileSearchOutlined,
+  FileTextOutlined,
   FlagOutlined,
   LockOutlined,
   ReadOutlined,
@@ -76,6 +78,7 @@ const semesterLabel = (k: string) => {
 /** 学生查分：成绩单头部 + 三维面板 + 可解释明细 + 公示期内提异议 */
 export default function MyScore() {
   const { message } = App.useApp();
+  const nav = useNavigate();
   const [score, setScore] = useState<any>(null);
   const [objections, setObjections] = useState<any[]>([]);
   const [err, setErr] = useState('');
@@ -148,6 +151,17 @@ export default function MyScore() {
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Card size="small" className="zc-list-card">
+        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+          <Typography.Text type="secondary" style={{ fontSize: 13 }}>
+            实时 GPA、加权均分及排名、图片成绩单与分数替代申请请在「成绩单」页查看。
+          </Typography.Text>
+          <Button size="small" type="primary" icon={<FileTextOutlined />} onClick={() => nav('/student/transcript')}>
+            查看成绩单 / 申请替代
+          </Button>
+        </div>
+      </Card>
+
       {/* 历次成绩：横向可滑动的学期切换，每项直接显示总分 */}
       {batches.length > 0 && (
         <nav className="zc-sc-batches" aria-label="选择学期">

@@ -104,13 +104,14 @@ export class FilesController {
     if (uploaderId && uploaderId === user.id) return;
 
     if (scope) {
-      // 上传者所属学生、申请附件或材料包均可证明材料属于授权范围。
-      const [owner, app, pkg] = await Promise.all([
+      // 上传者所属学生、申请附件、材料包或分数替代证明材料均可证明材料属于授权范围。
+      const [owner, app, pkg, rep] = await Promise.all([
         uploaderId ? this.prisma.student.findFirst({ where: { userId: uploaderId, ...scope }, select: { id: true } }) : null,
         this.prisma.applicationAttachment.findFirst({ where: { fileId: fileObjectId, application: { student: scope } }, select: { id: true } }),
         this.prisma.materialPackage.findFirst({ where: { zipFileId: fileObjectId, student: scope }, select: { id: true } }),
+        this.prisma.gradeReplacementRequest.findFirst({ where: { proofFileId: fileObjectId, student: scope }, select: { id: true } }),
       ]);
-      if (owner || app || pkg) return;
+      if (owner || app || pkg || rep) return;
       // zip 派生文件：查父 zip 的归属
       const derived = await this.prisma.fileObject.findFirst({ where: { id: fileObjectId, parentZipId: { not: null } } });
       if (derived?.parentZipId) {

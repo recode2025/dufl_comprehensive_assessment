@@ -134,7 +134,7 @@ export class ExportsController {
     const exportedAt = new Date().toLocaleString('zh-CN');
 
     // ---- 装配逐课程数据（与 calc.service 完全同口径：人工裁决 picked → 引擎去重 → 分类）----
-    const grades = await ctx.prisma.courseGrade.findMany({ where: { batchId: batch.id, termKey: batch.semesterKey } });
+    const grades = await ctx.prisma.courseGrade.findMany({ where: { batchId: batch.id, termKey: batch.semesterKey, status: 'ACTIVE' } });
     const pickedIds = new Set(
       (await ctx.prisma.gradeIssue.findMany({
         where: { batchId: batch.id, resolution: IssueResolution.MANUAL_PICKED, pickedGradeId: { not: null } },

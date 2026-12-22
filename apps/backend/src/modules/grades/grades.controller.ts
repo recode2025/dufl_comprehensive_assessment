@@ -1,11 +1,14 @@
 import { BadRequestException, Body, Controller, DefaultValuePipe, Get, Module, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
 import { IsArray, IsOptional, IsString } from 'class-validator';
-import { IssueResolution, Role } from '@zc/shared';
+import { GradeRecordStatus, IssueResolution, Role } from '@zc/shared';
 import { PrismaService } from '../../prisma/prisma.module';
 import { AuditService } from '../audit/audit.service';
 import { ClientIp, CurrentUser, JwtUser, Roles } from '../../common/decorators';
 import { assertStudentScope, studentScope } from '../../common/utils/scope';
 import { GradesImportService } from './grades-import.service';
+import { AcademicTranscriptService } from './academic-transcript.service';
+import { GradeReplacementService } from './grade-replacement.service';
+import { TranscriptsController } from './transcripts.controller';
 
 class ResolveDto {
   /** 必须加装饰器：全局 ValidationPipe whitelist 会剥离无装饰器属性（否则裁决结果静默丢失） */
@@ -70,7 +73,7 @@ export class GradesController {
     if (!issue || !issue.courseGrade) return [];
     const g = issue.courseGrade;
     return this.prisma.courseGrade.findMany({
-      where: { studentId: g.studentId, termKey: g.termKey, courseCode: g.courseCode },
+      where: { studentId: g.studentId, termKey: g.termKey, courseCode: g.courseCode, status: GradeRecordStatus.ACTIVE },
       orderBy: [{ examType: 'asc' }, { rowNo: 'asc' }],
     });
   }
@@ -85,7 +88,7 @@ export class GradesController {
     if (!issue) throw new BadRequestException('异常记录不存在或无权处理');
     if (dto.pickedGradeId) {
       const grade = issue.courseGrade;
-      const picked = grade && await this.prisma.courseGrade.findFirst({ where: { id: dto.pickedGradeId, studentId: issue.studentId, batchId: issue.batchId, termKey: grade.termKey, courseCode: grade.courseCode } });
+      const picked = grade && await this.prisma.courseGrade.findFirst({ where: { id: dto.pickedGradeId, studentId: issue.studentId, batchId: issue.batchId, termKey: grade.termKey, courseCode: grade.courseCode, status: GradeRecordStatus.ACTIVE } });
       if (!picked) throw new BadRequestException('所选成绩不属于该学生的同一课程');
     }
     const result = await this.prisma.gradeIssue.updateMany({
@@ -147,7 +150,7 @@ export class GradesController {
     const batch = await this.prisma.batch.findUnique({ where: { id: batchId } });
     if (!batch) throw new BadRequestException('批次不存在');
     const rows = await this.prisma.courseGrade.findMany({
-      where: { studentId, termKey: term ?? batch.semesterKey },
+      where: { studentId, termKey: term ?? batch.semesterKey, status: GradeRecordStatus.ACTIVE },
       orderBy: [{ courseCode: 'asc' }, { rowNo: 'asc' }],
     });
     const picks = await this.prisma.gradeIssue.findMany({
@@ -160,8 +163,8 @@ export class GradesController {
 }
 
 @Module({
-  controllers: [GradesController],
-  providers: [GradesImportService],
-  exports: [GradesImportService],
+  controllers: [GradesController, TranscriptsController],
+  providers: [GradesImportService, AcademicTranscriptService, GradeReplacementService],
+  exports: [GradesImportService, AcademicTranscriptService],
 })
 export class GradesModule {}

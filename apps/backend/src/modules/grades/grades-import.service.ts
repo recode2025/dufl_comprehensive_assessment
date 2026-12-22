@@ -1,16 +1,18 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { ColumnMappingEntry, GRADE_CHAR_MAP, ImportSummary, IssueType } from '@zc/shared';
+import { ColumnMappingEntry, GRADE_CHAR_MAP, GradeRecordStatus, ImportSummary, IssueType } from '@zc/shared';
 import { PrismaService } from '../../prisma/prisma.module';
 import { JobContext } from '../../queue/job.service';
 import { mappingToDict } from '../imports/column-matcher';
 import { cellNum, cellStr, parseWorkbook } from '../imports/sheet-parser';
+import { AcademicTranscriptService } from './academic-transcript.service';
 
 const FLAG_MISSING = '缺考';
 const FLAG_DEFERRED = '缓考';
 const FLAG_DISQUALIFIED = '取消考试资格';
 const EXAM_FINAL = '期末考试';
 const EXAM_MAKEUP = '补考';
+const EXAM_RETAKE = '重修';
 const PUB_ELECTIVE_NATURE = '公共选修课';
 /** golden 实证：专业选修课（属性=任选）计入加权（IT英语 250460114/128 两例），仅「公选」属性剔除 */
 const PUB_ELECTIVE_ATTRS = ['公选'];
@@ -34,10 +36,13 @@ interface RowRecord {
   rowNo: number;
 }
 
-/** 课程成绩导入：年级成绩总表.xls（OLE2，多学期混合，含补考行） */
+/** 课程成绩导入：年级成绩总表.xls（OLE2，多学期混合，含补考/重修行） */
 @Injectable()
 export class GradesImportService {
-  constructor(private prisma: PrismaService) {}
+  constructor(
+    private prisma: PrismaService,
+    @Optional() private academicTranscript?: AcademicTranscriptService,
+  ) {}
 
   async run(buffer: Buffer, mapping: ColumnMappingEntry[], batchId: string, termKey: string, ctx: JobContext): Promise<ImportSummary> {
     const dict = mappingToDict(mapping);
@@ -77,7 +82,7 @@ export class GradesImportService {
       const scoreFlagRaw = pick(row, 'scoreFlag');
       const scoreFlag = [FLAG_MISSING, FLAG_DEFERRED, FLAG_DISQUALIFIED].includes(scoreFlagRaw) ? scoreFlagRaw : '';
       const examTypeRaw = pick(row, 'examType');
-      const examType = examTypeRaw === '补考' ? EXAM_MAKEUP : EXAM_FINAL;
+      const examType = examTypeRaw === '补考' ? EXAM_MAKEUP : examTypeRaw === '重修' ? EXAM_RETAKE : EXAM_FINAL;
       const credit = cellNum(dict.credit ? row[dict.credit] : '') ?? 0;
       // 学分单元格可能形如 "5" 或 "5.0"；等级制成绩（优/良/中…）按 GRADE_CHAR_MAP 前置映射（golden：军事技能「优」=95）
       const scoreValue = cellNum(scoreText) ?? (!scoreFlag ? GRADE_CHAR_MAP[scoreText.trim()] ?? null : null);
@@ -213,6 +218,9 @@ export class GradesImportService {
     summary.inserted = inserted;
     // 补齐异常队列，也能修复上次在成绩写入后、异常生成前中断的导入。
     await this.rebuildIssues(batchId, termKey, ctx);
+    if (inserted > 0 && this.academicTranscript) {
+      await this.academicTranscript.recomputeAll([termKey]);
+    }
     const counts = await this.prisma.gradeIssue.groupBy({ by: ['issueType'], where: { batchId }, _count: { _all: true } });
     summary.issues = counts.map((c) => ({ type: c.issueType as IssueType, count: c._count._all }));
     await ctx.setProgress(100);
@@ -221,7 +229,7 @@ export class GradesImportService {
 
   /** 依据已入库成绩重建异常 issue */
   private async rebuildIssues(batchId: string, termKey: string, ctx: JobContext) {
-    const grades = await this.prisma.courseGrade.findMany({ where: { batchId, termKey }, orderBy: [{ studentId: 'asc' }, { courseCode: 'asc' }, { rowNo: 'asc' }] });
+    const grades = await this.prisma.courseGrade.findMany({ where: { batchId, termKey, status: GradeRecordStatus.ACTIVE }, orderBy: [{ studentId: 'asc' }, { courseCode: 'asc' }, { rowNo: 'asc' }] });
 
     const issues: { batchId: string; studentId: string; courseGradeId: string; issueType: string }[] = [];
 

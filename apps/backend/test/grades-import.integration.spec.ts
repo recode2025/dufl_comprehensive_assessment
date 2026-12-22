@@ -39,7 +39,12 @@ sqliteDescribe('成绩重复导入（隔离 SQLite + 真实 XLSX）', () => {
         courseNature TEXT NOT NULL DEFAULT '', courseAttr TEXT NOT NULL DEFAULT '', credit DECIMAL NOT NULL DEFAULT 0,
         hours INTEGER, scoreText TEXT NOT NULL DEFAULT '', scoreValue DECIMAL, scoreFlag TEXT NOT NULL DEFAULT '',
         examType TEXT NOT NULL DEFAULT '期末考试', makeupTerm TEXT, isPublicElective BOOLEAN NOT NULL DEFAULT false,
-        rawLineHash TEXT NOT NULL, rowNo INTEGER NOT NULL, createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        rawLineHash TEXT NOT NULL, rowNo INTEGER NOT NULL,
+        status TEXT NOT NULL DEFAULT 'ACTIVE',
+        originalScoreText TEXT, originalScoreValue DECIMAL, originalScoreFlag TEXT,
+        replacedByCourseCode TEXT, replacedByCourseName TEXT, replacedByTermKey TEXT,
+        replacedNote TEXT, replacedAt DATETIME, deletedAt DATETIME, deletedBy TEXT,
+        createdAt DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
         UNIQUE(studentId, termKey, courseCode, examType, rawLineHash))`,
       `CREATE TABLE GradeIssue (
         id TEXT PRIMARY KEY, batchId TEXT NOT NULL REFERENCES Batch(id), studentId TEXT NOT NULL REFERENCES Student(id),

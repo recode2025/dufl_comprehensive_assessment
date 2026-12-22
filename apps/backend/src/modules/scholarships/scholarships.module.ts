@@ -137,6 +137,7 @@ export class ScholarshipsService {
           where: {
             studentId: { in: sid },
             termKey: { in: keys },
+            status: 'ACTIVE',
             credit: { gt: 0 },
             OR: [{ scoreValue: { lt: 60 } }, { scoreFlag: { in: FAIL_FLAGS } }, { scoreText: { contains: '不及格' } }],
           },

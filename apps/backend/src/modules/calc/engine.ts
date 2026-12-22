@@ -105,7 +105,13 @@ export interface EngineResult {
   };
 }
 
-/** 同课程多行去重：人工裁决 picked → 「期末考试」且标志空 → 最高分（flag AUTO） */
+/**
+ * 同课程多行去重（综测口径）：
+ * - 人工裁决 picked 优先；
+ * - 若存在非「缓考空成绩」的期末/重修行（含挂科、缺考、取消考试资格），视为第一次考试成绩，不取补考成绩；
+ * - 若期末行为「缓考」且无成绩（或完全无期末行），补考行才是第一次参加考试的成绩，正常计入综测；
+ * - 同优先级多行取最高分并置 AUTO_PICKED_MULTI_LINE 标记供人工复核。
+ */
 export function dedupCourses(courses: EngineCourse[], pickedGradeIds: Set<string> = new Set()): { picked: EngineCourse[]; autoPicked: boolean } {
   const groups = new Map<string, EngineCourse[]>();
   for (const c of courses) {
@@ -125,19 +131,42 @@ export function dedupCourses(courses: EngineCourse[], pickedGradeIds: Set<string
       picked.push(manual);
       continue;
     }
-    const finals = group.filter((c) => c.examType === '期末考试' && !c.scoreFlag);
-    if (finals.length === 1) {
-      picked.push(finals[0]);
+    const finalRows = group.filter((c) => c.examType !== '补考');
+    const makeupRows = group.filter((c) => c.examType === '补考');
+    if (finalRows.length > 0) {
+      const nonDeferredFinals = finalRows.filter(
+        (c) => !(c.scoreFlag === '缓考' && (c.scoreValue === null || c.scoreValue === undefined)),
+      );
+      if (nonDeferredFinals.length === 1) {
+        // 包括正常期末分、以及缺考/取消考试资格等非缓考首次考试记录：均不取补考分
+        picked.push(nonDeferredFinals[0]);
+        continue;
+      }
+      if (nonDeferredFinals.length > 1) {
+        autoPicked = true;
+        picked.push(maxByScore(nonDeferredFinals));
+        continue;
+      }
+      // 仅存在「缓考」空成绩期末行：若已有补考成绩，该补考相当于第一次考试，正常计入综测
+      if (makeupRows.length === 1) {
+        picked.push(makeupRows[0]);
+        continue;
+      }
+      if (makeupRows.length > 1) {
+        autoPicked = true;
+        picked.push(maxByScore(makeupRows));
+        continue;
+      }
+      picked.push(finalRows[0]);
       continue;
     }
-    if (finals.length > 1) {
-      autoPicked = true;
-      picked.push(maxByScore(finals));
+    // 只有补考行（无期末行，等效缓考首次参加）：单行直取，多行取最高分并置 AUTO
+    if (makeupRows.length === 1) {
+      picked.push(makeupRows[0]);
       continue;
     }
-    // 只有补考行等：取最高分
     autoPicked = true;
-    picked.push(maxByScore(group));
+    picked.push(maxByScore(makeupRows));
   }
   return { picked, autoPicked };
 }

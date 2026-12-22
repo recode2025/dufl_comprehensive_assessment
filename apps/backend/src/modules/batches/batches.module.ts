@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Delete, Get, Module, Param, Post, Put, Query } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Module, Optional, Param, Post, Put, Query } from '@nestjs/common';
 import { IsArray, IsBoolean, IsIn, IsOptional, IsString } from 'class-validator';
 import { BATCH_STATUS_FLOW, BatchStatus, Role } from '@zc/shared';
 import { PrismaService } from '../../prisma/prisma.module';
@@ -6,6 +6,8 @@ import { AuditService } from '../audit/audit.service';
 import { ClientIp, CurrentUser, JwtUser, Roles } from '../../common/decorators';
 import { studentScope } from '../../common/utils/scope';
 import { APPLY_SWITCH_KEY } from '../applications/applications.service';
+import { GradesModule } from '../grades/grades.controller';
+import { AcademicTranscriptService } from '../grades/academic-transcript.service';
 
 export interface PhaseRange {
   phase: string;
@@ -32,7 +34,11 @@ class ApplySwitchDto {
 
 @Controller('batches')
 export class BatchesController {
-  constructor(private prisma: PrismaService, private audit: AuditService) {}
+  constructor(
+    private prisma: PrismaService,
+    private audit: AuditService,
+    @Optional() private transcripts?: AcademicTranscriptService,
+  ) {}
 
   @Get()
   @Roles(Role.GRADE_ADMIN, Role.CLASS_LEADER)
@@ -135,6 +141,17 @@ export class BatchesController {
       if (activeJobs) throw new BadRequestException('批次有未结束的任务，不能删除');
       if (snapshots || objections || published) throw new BadRequestException('批次存在公示、异议或已发布成绩，不能删除');
 
+      const linkedReplacements = await tx.gradeReplacementRequest.count({
+        where: { OR: [{ targetGrade: { batchId: id } }, { sourceGrade: { batchId: id } }] },
+      });
+      if (linkedReplacements) throw new BadRequestException('批次成绩关联了分数替代申请，不能删除');
+
+      const affectedGrades = await tx.courseGrade.findMany({
+        where: { batchId: id },
+        select: { studentId: true, termKey: true },
+        distinct: ['studentId', 'termKey'],
+      });
+
       // 无外键的任务和公告仅清除此批次记录；文件对象本身不删除。
       await tx.importJob.deleteMany({ where: { batchId: id } });
       await tx.announcement.deleteMany({ where: { batchId: id } });
@@ -144,8 +161,14 @@ export class BatchesController {
       await tx.gradeIssue.deleteMany({ where: { batchId: id } });
       // 规则、课程成绩和未发布结果随批次级联删除。
       await tx.batch.delete({ where: { id } });
-      return batch;
+      return { ...batch, affectedGrades };
     }, { isolationLevel: 'Serializable' });
+    if (deleted.affectedGrades.length && this.transcripts) {
+      await this.transcripts.recomputeForStudents(
+        deleted.affectedGrades.map((g) => g.studentId),
+        deleted.affectedGrades.map((g) => g.termKey),
+      );
+    }
     await this.audit.log({ operatorId, action: 'BATCH_DELETE', resourceType: 'batch', resourceId: id,
       detail: { semesterKey: deleted.semesterKey, name: deleted.name }, ip });
     return { success: true };
@@ -201,6 +224,7 @@ export class BatchesController {
 }
 
 @Module({
+  imports: [GradesModule],
   controllers: [BatchesController],
   providers: [],
 })

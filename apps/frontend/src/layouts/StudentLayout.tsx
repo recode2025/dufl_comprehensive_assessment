@@ -8,6 +8,7 @@ import {
   LineChartOutlined,
   LogoutOutlined,
   FileProtectOutlined,
+  FileTextOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../store/auth';
 import ChangePasswordModal from '../components/ChangePasswordModal';
@@ -20,6 +21,7 @@ const TABS = [
   { key: '/student/apply', label: '提材料', icon: <CloudUploadOutlined /> },
   { key: '/student/applications', label: '我的', icon: <ProfileOutlined /> },
   { key: '/student/score', label: '查分', icon: <LineChartOutlined /> },
+  { key: '/student/transcript', label: '成绩单', icon: <FileTextOutlined /> },
 ];
 
 export default function StudentLayout() {

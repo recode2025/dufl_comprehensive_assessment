@@ -53,7 +53,7 @@ export const GRADE_ALIASES: Record<string, string[]> = {
   studentNo: ['学号', '学生学号'],
   name: ['姓名'],
   termKey: ['开课学期', '学期', '上课学期'],
-  courseCode: ['课程编号', '课程代码', '课号'],
+  courseCode: ['课程编号', '开课编号', '课程代码', '课号'],
   courseName: ['课程名称', '课程'],
   courseNature: ['课程性质'],
   courseAttr: ['课程属性', '属性'],

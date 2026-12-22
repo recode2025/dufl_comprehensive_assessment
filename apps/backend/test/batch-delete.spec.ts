@@ -17,6 +17,8 @@ function setup(overrides: { status?: string; missing?: boolean; applications?: n
     publishSnapshot: { count: jest.fn().mockResolvedValue(overrides.snapshots ?? 0) },
     objection: { count: jest.fn().mockResolvedValue(overrides.objections ?? 0) },
     calcResult: { count: jest.fn().mockResolvedValue(overrides.published ?? 0) },
+    gradeReplacementRequest: { count: jest.fn().mockResolvedValue(0) },
+    courseGrade: { findMany: jest.fn().mockResolvedValue([]) },
     gradeIssue: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
   };
   const prisma = { $transaction: jest.fn((fn) => fn(tx)) };
@@ -33,6 +35,9 @@ describe('删除未提交的草稿批次', () => {
     for (const model of [tx.application, tx.materialPackage, tx.importJob, tx.announcement, tx.gradeIssue]) {
       expect(model.deleteMany).toHaveBeenCalledWith({ where: { batchId: 'batch1' } });
     }
+    expect(tx.gradeReplacementRequest.count).toHaveBeenCalledWith({
+      where: { OR: [{ targetGrade: { batchId: 'batch1' } }, { sourceGrade: { batchId: 'batch1' } }] },
+    });
     expect(tx.batch.delete).toHaveBeenCalledWith({ where: { id: 'batch1' } });
     expect(audit.log).toHaveBeenCalledWith(expect.objectContaining({ action: 'BATCH_DELETE', operatorId: 'admin1', resourceId: 'batch1' }));
   });

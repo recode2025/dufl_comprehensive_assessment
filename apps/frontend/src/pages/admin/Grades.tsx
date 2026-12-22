@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   Alert,
   App,
@@ -64,6 +65,7 @@ function summarize(typeCounts: TypeCount[]) {
 /** 成绩域：顶部「批次 + 计算门禁」状态栏；下分 成绩导入 / 异常裁决 / 综测登记表导入 */
 export default function Grades() {
   const { message } = App.useApp();
+  const nav = useNavigate();
   const canImport = useAuth().user?.role === 'SUPER_ADMIN';
   const batches = useBatches();
   const [batchId, setBatchId] = useState('');
@@ -92,6 +94,7 @@ export default function Grades() {
         <div className="zc-gr-batch">
           <span className="zc-gr-label">批次</span>
           <BatchSelect value={batchId || undefined} onChange={setBatchId} style={{ minWidth: 280 }} />
+          <Button onClick={() => nav('/admin/transcripts')}>成绩单编辑与替代审核</Button>
         </div>
         {batchId && (
           <div className={`zc-gr-gate ${sum.pendingGate > 0 ? 'block' : 'pass'}`}>

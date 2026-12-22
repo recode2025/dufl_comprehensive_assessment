@@ -112,6 +112,21 @@ export const NAMING_RULES = {
   bonusEvidenceZip: '{studentNo} {name} {bonusCount}加分证明 {compCount}比赛活动 {certs} {cadre}',
 } as const;
 
+/** 非正式电子成绩查询单免责声明（前端展示与生成图片共源） */
+export const TRANSCRIPT_DISCLAIMER =
+  '本系统仅供排名参考，最终毕业或其他认定证明请以学校教务处答复与教务系统为准。此成绩单没有法律效力，为查询系统专用；正规官方成绩单请到教务处或学校自助打印机打印。';
+
+/** 成绩单页首次进入必读确认声明 */
+export const TRANSCRIPT_ACK_STATEMENT =
+  '本系统仅供排名参考，最终毕业或其他认定证明请以学校教务处答复与教务系统为准。';
+
+/** 成绩不一致反馈表单（腾讯文档） */
+export const TRANSCRIPT_FEEDBACK_TITLE = '【Tencent Docs】GPA 与均分成绩单信息不一致反馈';
+export const TRANSCRIPT_FEEDBACK_URL = 'https://docs.qq.com/form/page/DQmJuR2FZckdoS1dO';
+
+/** 大外官方 GPA 换算证明下载文件名 */
+export const GPA_CONVERSION_RULES_FILENAME = '大连外国语大学成绩和学分绩点换算证明.docx';
+
 /** Redis key 约定 */
 export const REDIS_KEYS = {
   scoreSnapshot: (batchId: string, studentNo: string) => `zc:snap:${batchId}:${studentNo}`,

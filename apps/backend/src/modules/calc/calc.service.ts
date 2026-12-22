@@ -68,7 +68,7 @@ export class CalcService {
     });
 
     // 3. 课程 + 人工裁决 picked：被裁决的课程组只保留 pickedGradeId 指定行（其余行剔除，不进引擎去重）
-    const grades = await ctx.prisma.courseGrade.findMany({ where: { batchId, termKey: batch.semesterKey } });
+    const grades = await ctx.prisma.courseGrade.findMany({ where: { batchId, termKey: batch.semesterKey, status: 'ACTIVE' } });
     const pickedIds = new Set(
       (await ctx.prisma.gradeIssue.findMany({ where: { batchId, resolution: IssueResolution.MANUAL_PICKED, pickedGradeId: { not: null } }, select: { pickedGradeId: true } }))
         .map((i) => i.pickedGradeId!)

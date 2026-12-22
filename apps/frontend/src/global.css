@@ -727,7 +727,7 @@ body,
   position: relative;
   display: grid;
   grid-auto-flow: column;
-  grid-auto-columns: 92px; /* 等宽项：指示药丸只需 translateX(i × 100%) */
+  grid-auto-columns: 82px; /* 5 个等宽项：指示药丸只需 translateX(i × 100%) */
   flex: none;
 }
 .zc-stu-nav-ind {
@@ -735,7 +735,7 @@ body,
   top: 0;
   bottom: 0;
   left: 0;
-  width: 92px;
+  width: 82px;
   border-radius: var(--zc-radius);
   background: rgba(255, 255, 255, 0.13);
   transform: translateX(calc(var(--i, 0) * 100%));
@@ -829,12 +829,12 @@ body,
 .zc-tabbar-item:active .anticon {
   transform: scale(0.9);
 }
-/* 滑动指示条：四等分，每格居中一条 24px 短线 */
+/* 滑动指示条：五等分，每格居中一条 24px 短线 */
 .zc-tabbar-ind {
   position: absolute;
   top: -1px;
   left: 0;
-  width: 25%;
+  width: 20%;
   height: 2px;
   display: flex;
   justify-content: center;
@@ -4004,6 +4004,56 @@ button.zc-msg {
 .zc-gr-type:active,
 .zc-ap-rule:active,
 .zc-ap-upload:active,
+/* 成绩单：被补考/分数替代划死的历史条目，复用既有色板变量 */
+.zc-tr-struck {
+  color: var(--zc-text-3);
+  text-decoration: line-through;
+  opacity: 0.78;
+}
+.zc-tr-row-struck td {
+  background: rgba(15, 23, 42, 0.025);
+}
+.zc-tr-mob-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.zc-tr-mob-item {
+  border: 1px solid var(--zc-line);
+  border-radius: var(--zc-radius);
+  padding: 10px 12px;
+  background: var(--zc-surface);
+}
+.zc-tr-mob-item.struck {
+  background: rgba(15, 23, 42, 0.025);
+}
+.zc-tr-mob-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+}
+.zc-tr-mob-score {
+  font-size: 18px;
+  font-weight: 600;
+  flex: none;
+}
+.zc-tr-mob-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin-top: 6px;
+  font-size: 12px;
+  color: var(--zc-text-3);
+}
+@media (max-width: 767px) {
+  .zc-gr-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+}
+
 .zc-tabbar-item:active .anticon,
 .zc-admin-user:active,
 .zc-stu-logout:active,

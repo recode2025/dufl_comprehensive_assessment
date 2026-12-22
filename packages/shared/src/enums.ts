@@ -202,7 +202,41 @@ export const SCORE_FLAGS = {
 export const EXAM_TYPES = {
   FINAL: '期末考试',
   MAKEUP: '补考',
+  RETAKE: '重修',
 } as const;
+
+/** 成绩行状态（软删除/归档替代避免重复导入复活并保留溯源） */
+export enum GradeRecordStatus {
+  ACTIVE = 'ACTIVE',
+  DELETED = 'DELETED',
+  REPLACED_SOURCE = 'REPLACED_SOURCE',
+}
+
+/** 分数替代申请状态 */
+export enum ReplacementStatus {
+  PENDING = 'PENDING',
+  APPROVED = 'APPROVED',
+  REJECTED = 'REJECTED',
+  WITHDRAWN = 'WITHDRAWN',
+}
+
+export const REPLACEMENT_STATUS_LABEL: Record<ReplacementStatus, string> = {
+  PENDING: '待审核',
+  APPROVED: '已通过',
+  REJECTED: '已驳回',
+  WITHDRAWN: '已撤回',
+};
+
+/** 分数替代模式 */
+export enum ReplacementMode {
+  UPDATE_TARGET_DELETE_SOURCE = 'UPDATE_TARGET_DELETE_SOURCE',
+  DELETE_TARGET_KEEP_SOURCE = 'DELETE_TARGET_KEEP_SOURCE',
+}
+
+export const REPLACEMENT_MODE_LABEL: Record<ReplacementMode, string> = {
+  UPDATE_TARGET_DELETE_SOURCE: '用新成绩覆盖原科目并删除新条目',
+  DELETE_TARGET_KEEP_SOURCE: '删除原科目并保留新条目',
+};
 
 /** 课程性质（教务导出原文） */
 export const COURSE_NATURES = {

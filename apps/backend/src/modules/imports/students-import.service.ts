@@ -84,6 +84,10 @@ export class StudentsImportService {
             idCardEnc: idCard ? aesEncrypt(idCard) : undefined,
           },
         });
+        // 姓名变更（如改名或以教务成绩总表为准校正）时同步登录账号显示名
+        if (existing.userId && existing.user?.name !== name) {
+          await this.prisma.user.update({ where: { id: existing.userId }, data: { name } });
+        }
         // 班级变动时同步用户的 classId 语境（JWT 里的 classId 实时从 student 取）
         summary.updated++;
       } else {

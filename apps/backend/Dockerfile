@@ -19,6 +19,7 @@ RUN pnpm install --frozen-lockfile --filter @zc/backend... --filter @zc/shared..
 COPY packages/shared/tsconfig.json packages/shared/
 COPY packages/shared/src packages/shared/src
 COPY apps/backend/tsconfig.json apps/backend/
+COPY apps/backend/assets apps/backend/assets
 COPY apps/backend/src apps/backend/src
 COPY apps/backend/prisma/schema.prisma apps/backend/prisma/
 COPY apps/backend/prisma/tsconfig.json apps/backend/prisma/seed.ts apps/backend/prisma/rules-2026.ts apps/backend/prisma/

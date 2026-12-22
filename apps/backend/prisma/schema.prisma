@@ -72,6 +72,9 @@ model Student {
   objections   Objection[]
   scholarshipAwards ScholarshipAward[]
   historicalScholarshipRecords HistoricalScholarshipRecord[]
+  academicSummaries StudentAcademicSummary[]
+  gradeReplacementRequests GradeReplacementRequest[]
+  gradeEditLogs GradeEditLog[]
 
   @@index([grade, classId])
   @@index([enrollStatus])
@@ -255,15 +258,112 @@ model CourseGrade {
   isPublicElective Boolean @default(false)
   rawLineHash   String   @db.VarChar(64)
   rowNo         Int
+  status               String    @default("ACTIVE") @db.VarChar(16) // ACTIVE / DELETED / REPLACED_SOURCE
+  originalScoreText    String?   @db.VarChar(32)
+  originalScoreValue   Decimal?  @db.Decimal(5,2)
+  originalScoreFlag    String?   @db.VarChar(16)
+  replacedByCourseCode String?   @db.VarChar(32)
+  replacedByCourseName String?   @db.VarChar(128)
+  replacedByTermKey    String?   @db.VarChar(16)
+  replacedNote         String?   @db.VarChar(255)
+  replacedAt           DateTime?
+  deletedAt            DateTime?
+  deletedBy            String?   @db.VarChar(64)
   createdAt     DateTime @default(now())
   batch   Batch   @relation(fields: [batchId], references: [id], onDelete: Cascade)
   student Student @relation(fields: [studentId], references: [id])
 
-  issues GradeIssue[]
+  issues             GradeIssue[]
+  replacementTargets GradeReplacementRequest[] @relation("ReplacementTarget")
+  replacementSources GradeReplacementRequest[] @relation("ReplacementSource")
 
   @@unique([studentId, termKey, courseCode, examType, rawLineHash])
   @@index([batchId, studentId])
   @@index([batchId, termKey])
+  @@index([studentId, status, termKey])
+  @@index([studentId, courseCode])
+  @@index([status, termKey])
+}
+
+/// 学生实时 GPA / 均分及排名物化表（termKey='ALL' 为全部学期累计，否则为单个学期）
+model StudentAcademicSummary {
+  id            String   @id @default(cuid())
+  studentId     String
+  termKey       String   @default("ALL") @db.VarChar(16)
+  gpa           Decimal? @db.Decimal(4,2)
+  weightedAvg   Decimal? @db.Decimal(6,2)
+  totalCredits  Decimal  @default(0) @db.Decimal(6,1)
+  courseCount   Int      @default(0)
+  gpaRankGrade  Int?
+  gpaRankClass  Int?
+  gpaRankMajor  Int?
+  avgRankGrade  Int?
+  avgRankClass  Int?
+  avgRankMajor  Int?
+  cohortGrade   Int
+  cohortClassId String   @db.VarChar(191)
+  cohortMajor   String   @default("") @db.VarChar(128)
+  hasRetake     Boolean  @default(false)
+  updatedAt     DateTime @updatedAt
+  student       Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([studentId, termKey])
+  @@index([termKey, cohortGrade, gpa])
+  @@index([termKey, cohortGrade, weightedAvg])
+  @@index([termKey, cohortClassId])
+  @@index([termKey, cohortMajor])
+}
+
+/// 学生提交的课程分数替代申请（附教务处证明材料）
+model GradeReplacementRequest {
+  id             String    @id @default(cuid())
+  studentId      String
+  targetGradeId  String
+  sourceGradeId  String
+  mode           String    @default("UPDATE_TARGET_DELETE_SOURCE") @db.VarChar(32)
+  reason         String    @db.VarChar(1000)
+  status         String    @default("PENDING") @db.VarChar(16) // PENDING / APPROVED / REJECTED / WITHDRAWN
+  proofFileId    String
+  targetSnapshot Json
+  sourceSnapshot Json
+  reviewerId     String?   @db.VarChar(191)
+  reviewerName   String?   @db.VarChar(64)
+  reviewedAt     DateTime?
+  reviewNote     String?   @db.VarChar(500)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  student     Student     @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  targetGrade CourseGrade @relation("ReplacementTarget", fields: [targetGradeId], references: [id])
+  sourceGrade CourseGrade @relation("ReplacementSource", fields: [sourceGradeId], references: [id])
+  proofFile   FileObject  @relation(fields: [proofFileId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([studentId, status])
+  @@index([targetGradeId])
+  @@index([sourceGradeId])
+}
+
+/// 成绩单编辑/替代/删除/恢复备份日志
+model GradeEditLog {
+  id             String   @id @default(cuid())
+  studentId      String
+  action         String   @db.VarChar(32) // REPLACE / DELETE / RESTORE
+  mode           String?  @db.VarChar(32) // UPDATE_TARGET_DELETE_SOURCE / DELETE_TARGET_KEEP_SOURCE
+  targetGradeId  String?  @db.VarChar(191)
+  sourceGradeId  String?  @db.VarChar(191)
+  requestId      String?  @db.VarChar(191)
+  targetSnapshot Json?
+  sourceSnapshot Json?
+  operatorId     String?  @db.VarChar(191)
+  operatorName   String   @default("") @db.VarChar(64)
+  note           String?  @db.VarChar(500)
+  createdAt      DateTime @default(now())
+
+  student Student @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@index([studentId, createdAt])
+  @@index([action, createdAt])
 }
 
 model GradeIssue {
@@ -402,6 +502,7 @@ model FileObject {
   zipEntries    ZipEntry[]
   attachments   ApplicationAttachment[]
   materialPackages MaterialPackage[]
+  gradeReplacementProofs GradeReplacementRequest[]
 
   @@index([parentZipId])
   @@index([sha256])

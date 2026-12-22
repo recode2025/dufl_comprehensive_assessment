@@ -135,6 +135,118 @@ export const batchResolveIssues = (data: { batchId: string; resolution: 'INCLUDE
   post<{ count: number }>('/grades/issues/batch-resolve', data);
 export const fetchStudentGrades = (studentId: string, batchId: string) => get<any[]>(`/grades/students/${studentId}`, { batchId });
 
+// ---------- 实时成绩单 / GPA / 均分 / 分数替代 ----------
+export interface TranscriptRowItem {
+  id: string;
+  termKey: string;
+  courseCode: string;
+  courseName: string;
+  courseNature: string;
+  courseAttr: string;
+  credit: number;
+  hours?: number | null;
+  scoreText: string;
+  scoreValue: number | null;
+  scoreFlag: string;
+  examType: string;
+  makeupTerm?: string | null;
+  gradePoint: number | null;
+  creditGradePoint: number | null;
+  numericScore: number | null;
+  transcriptStatus: 'ACTIVE' | 'STRUCK_OUT';
+  struckByGradeId: string | null;
+  struckReason: string | null;
+  isRetake: boolean;
+  hasRetakeSibling: boolean;
+  countedInGpa: boolean;
+  countedInAvg: boolean;
+  excludeReason: string | null;
+  originalScoreText?: string | null;
+  originalScoreValue?: number | null;
+  originalScoreFlag?: string | null;
+  replacedByCourseCode?: string | null;
+  replacedByCourseName?: string | null;
+  replacedByTermKey?: string | null;
+  replacedNote?: string | null;
+  replacedAt?: string | null;
+}
+
+export interface TranscriptPayload {
+  student: {
+    id: string;
+    studentNo: string;
+    name: string;
+    classId: string;
+    className: string;
+    major: string;
+    college: string;
+    grade: number;
+    enrollStatus: string;
+  };
+  termKey: string;
+  availableTerms: string[];
+  summary: {
+    gpa: number | null;
+    weightedAvg: number | null;
+    totalCredits: number;
+    courseCount: number;
+    hasRetake: boolean;
+    retakeCourseCount: number;
+    gpaRankGrade: number | null;
+    gpaRankClass: number | null;
+    gpaRankMajor: number | null;
+    avgRankGrade: number | null;
+    avgRankClass: number | null;
+    avgRankMajor: number | null;
+    totalInGrade: number;
+    totalInClass: number;
+    totalInMajor: number;
+    updatedAt: string;
+  };
+  rows: TranscriptRowItem[];
+  retakePairs: { id: string; termKey: string; courseCode: string; courseName: string; scoreText: string }[][];
+  disclaimer: string;
+}
+
+export const fetchMyTranscript = (termKey?: string) => get<TranscriptPayload>('/grades/transcript/mine', termKey ? { termKey } : undefined);
+export const downloadGpaConversionRules = () =>
+  dl('/grades/transcript/conversion-rules', '大连外国语大学成绩和学分绩点换算证明.docx');
+export const fetchStudentTranscript = (studentId: string, termKey?: string) =>
+  get<TranscriptPayload>(`/grades/transcript/student/${studentId}`, termKey ? { termKey } : undefined);
+export const submitGradeReplacement = (dto: { targetGradeId: string; sourceGradeId: string; reason: string; proofFileId: string }) =>
+  post<any>('/grades/replacements', dto);
+export const fetchMyReplacements = () => get<any[]>('/grades/replacements/mine');
+export const withdrawGradeReplacement = (id: string) => post(`/grades/replacements/${id}/withdraw`);
+export const fetchGradeReplacements = (params: { status?: string; keyword?: string; page?: number; pageSize?: number }) =>
+  get<{ total: number; page: number; pageSize: number; pendingCount: number; items: any[] }>('/grades/replacements', params);
+export const reviewGradeReplacement = (
+  id: string,
+  dto: { action: 'APPROVE' | 'REJECT'; mode?: 'UPDATE_TARGET_DELETE_SOURCE' | 'DELETE_TARGET_KEEP_SOURCE'; reviewNote?: string },
+) => post<{ success: boolean; status: string }>(`/grades/replacements/${id}/review`, dto);
+export const fetchManageGrades = (params: {
+  studentKeyword?: string;
+  classId?: string;
+  termKey?: string;
+  courseCode?: string;
+  courseName?: string;
+  examType?: string;
+  onlyRetake?: string;
+  page?: number;
+  pageSize?: number;
+}) => get<{ total: number; page: number; pageSize: number; terms: string[]; items: any[] }>('/grades/manage/list', params);
+export const deleteManageGrade = (id: string, note?: string) =>
+  http.delete(`/grades/manage/${encodeURIComponent(id)}`, { params: note ? { note } : undefined }).then((r) => r.data);
+export const replaceManageGrade = (dto: {
+  targetGradeId: string;
+  sourceGradeId: string;
+  mode?: 'UPDATE_TARGET_DELETE_SOURCE' | 'DELETE_TARGET_KEEP_SOURCE';
+  note?: string;
+}) => post<{ success: boolean }>('/grades/manage/replace', dto);
+export const fetchGradeEditLogs = (params: { keyword?: string; action?: string; page?: number; pageSize?: number }) =>
+  get<{ total: number; page: number; pageSize: number; items: any[] }>('/grades/manage/logs', params);
+export const restoreGradeEditLog = (logId: string) => post<{ success: boolean }>(`/grades/manage/restore/${encodeURIComponent(logId)}`);
+export const rebuildAcademicSummary = () => post<{ students: number; terms: string[]; rows: number }>('/grades/academic-summary/rebuild');
+
 // ---------- 申请 / 材料包 ----------
 export const submitApplication = (dto: any, idemKey: string) =>
   http.post('/applications', dto, { headers: { 'idempotency-key': idemKey } }).then((r) => r.data);
