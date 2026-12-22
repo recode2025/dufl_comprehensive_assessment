@@ -3,8 +3,9 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Spin } from 'antd';
 import { useAuth, JwtUser } from './store/auth';
 import Login from './pages/Login';
-import CasCallback from './pages/CasCallback';
-// 页面与布局按路由懒加载：学生端不再下载管理端代码（登录页/回调页保持同步加载，首屏即用）
+// 页面与布局按路由懒加载：登录首屏保持同步加载（即开即用）；
+// CAS 回调页（仅回跳时使用，内部含 Card/Result）与各角色布局/页面按需加载
+const CasCallback = lazy(() => import('./pages/CasCallback'));
 const StudentLayout = lazy(() => import('./layouts/StudentLayout'));
 const AdminLayout = lazy(() => import('./layouts/AdminLayout'));
 const StudentHome = lazy(() => import('./pages/student/Home'));
@@ -66,7 +67,7 @@ export default function App() {
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
-        <Route path="/cas/callback" element={<CasCallback />} />
+        <Route path="/cas/callback" element={<Suspense fallback={<SessionLoading />}><CasCallback /></Suspense>} />
         <Route
           path="*"
           element={
