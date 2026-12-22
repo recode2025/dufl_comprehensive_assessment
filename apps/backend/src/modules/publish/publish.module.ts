@@ -298,6 +298,7 @@ export class PublishController {
       totalScore: Number(row.totalScore),
       rankGrade: hide ? null : row.rankGrade,
       rankClass: hide ? null : row.rankClass,
+      rankProfession: hide ? null : (Number((row.courseSummary as any)?.sourceProfessionRank) || null),
       rankHidden: hide,
       moral: { base: Number(row.moralBase), bonus: Number(row.moralBonus), total: Number(row.moralTotal) },
       academic: {

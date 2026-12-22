@@ -92,6 +92,14 @@ export const fetchHistoricalScholarships = (academicYear: string, page = 1, page
     '/historical-import/scholarships', { params: { academicYear, page, pageSize } },
   ).then((response) => response.data);
 
+export interface MyScholarshipPayload {
+  historical: { id: string; academicYear: string; rawAward: string | null; projectName: string | null; note: string | null; isPending: boolean }[];
+  awards: { id: string; academicYear: string; award: string; note: string | null }[];
+}
+
+export const fetchMyScholarships = () =>
+  http.get<MyScholarshipPayload>('/historical-import/scholarships/mine').then((response) => response.data);
+
 export const fetchHistoricalScholarshipSummary = (academicYear: string, page = 1, pageSize = 50) =>
   http.get<{ items: HistoricalScholarshipSummaryRow[]; total: number; page: number; pageSize: number }>(
     '/historical-import/scholarships/summary', { params: { academicYear, page, pageSize } },

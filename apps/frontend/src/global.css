@@ -1916,8 +1916,8 @@ button.zc-msg {
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  margin: 0 -16px;
-  padding: 2px 16px 4px;
+  margin: 0;
+  padding: 2px 0 4px;
 }
 .zc-sc-batches::-webkit-scrollbar {
   display: none;
@@ -4082,8 +4082,8 @@ button.zc-msg {
   scroll-snap-type: x proximity;
   -webkit-overflow-scrolling: touch;
   scrollbar-width: none;
-  margin: 0 -16px;
-  padding: 2px 16px 6px;
+  margin: 0;
+  padding: 2px 0 6px;
 }
 .zc-tr-terms::-webkit-scrollbar {
   display: none;

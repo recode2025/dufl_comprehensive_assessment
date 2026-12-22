@@ -418,6 +418,31 @@ export class HistoricalScholarshipService {
     });
     return { items, total, page, pageSize };
   }
+
+  /** 学生本人查询历史奖学金名单与正式奖学金记录（严格限定 studentId = 当前登录学生） */
+  async myRecords(user: JwtUser) {
+    const student = await this.prisma.student.findUnique({ where: { userId: user.id }, select: { id: true } });
+    if (!student) throw new BadRequestException('非学生账号');
+    const histModel = (this.prisma as any).historicalScholarshipRecord;
+    const awardModel = (this.prisma as any).scholarshipAward;
+    const [historical, awards] = await Promise.all([
+      histModel
+        ? histModel.findMany({
+            where: { studentId: student.id },
+            select: { id: true, academicYear: true, rawAward: true, projectName: true, note: true, isPending: true },
+            orderBy: [{ academicYear: 'desc' }, { sourceSheet: 'asc' }, { sourceRow: 'asc' }],
+          })
+        : Promise.resolve([]),
+      awardModel
+        ? awardModel.findMany({
+            where: { studentId: student.id },
+            select: { id: true, academicYear: true, award: true, note: true },
+            orderBy: [{ academicYear: 'desc' }],
+          })
+        : Promise.resolve([]),
+    ]);
+    return { historical, awards };
+  }
 }
 
 @Controller('historical-import/scholarships')
@@ -455,6 +480,12 @@ export class HistoricalScholarshipController {
   @Roles(Role.SUPER_ADMIN)
   summary(@Query('academicYear') academicYear: string, @Query('page') page?: string, @Query('pageSize') pageSize?: string) {
     return this.service.summary(academicYear, page, pageSize);
+  }
+
+  @Get('mine')
+  @Roles(Role.STUDENT, Role.CLASS_LEADER)
+  mine(@CurrentUser() user: JwtUser) {
+    return this.service.myRecords(user);
   }
 }
 

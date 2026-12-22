@@ -13,7 +13,9 @@ import {
   SafetyCertificateOutlined,
   TrophyOutlined,
 } from '@ant-design/icons';
+import { SCHOLARSHIP_AWARD_LABEL, ScholarshipAward } from '@zc/shared';
 import { MyScoreBatch, fetchActiveBatch, fetchMyObjections, fetchMyScore, fetchMyScoreBatches, submitObjection } from '../../api';
+import { MyScholarshipPayload, fetchMyScholarships } from '../../api/historical-import';
 import { errMsg } from '../../api/client';
 import { FlagTag, fmtTime } from '../../components/common';
 import ScoreBreakdown from '../../components/ScoreBreakdown';
@@ -90,12 +92,16 @@ export default function MyScore() {
   const [batches, setBatches] = useState<MyScoreBatch[]>([]);
   const [batchId, setBatchId] = useState<string>('');
   const [loadingScore, setLoadingScore] = useState(false);
+  const [scholarships, setScholarships] = useState<MyScholarshipPayload | null>(null);
   const cache = useRef(new Map<string, any>());
 
   const busyRef = useRef(false); // 在途互斥：StrictMode 双挂载只发一轮请求
   useEffect(() => {
     if (busyRef.current) return;
     busyRef.current = true;
+    fetchMyScholarships()
+      .then(setScholarships)
+      .catch(() => setScholarships({ historical: [], awards: [] }));
     fetchMyScoreBatches()
       .then((list) => {
         setBatches(list);
@@ -213,6 +219,9 @@ export default function MyScore() {
                       <span className="zc-rank-chip gold">
                         <CrownOutlined /> {score.rankGrade == null ? '年级排名未提供' : `年级第 ${score.rankGrade} 名`}
                       </span>
+                      {score.rankProfession != null && (
+                        <span className="zc-rank-chip">专业第 {score.rankProfession} 名</span>
+                      )}
                       <span className="zc-rank-chip">{score.rankClass == null ? '班级排名未提供' : `班级第 ${score.rankClass} 名`}</span>
                     </>
                   )}
@@ -284,6 +293,61 @@ export default function MyScore() {
           </Card>
         </>
       )}
+
+      <Card
+        size="small"
+        className="zc-list-card"
+        title={
+          <span className="zc-card-title">
+            <TrophyOutlined className="zc-card-ticon" /> 我的奖学金记录
+          </span>
+        }
+      >
+        {!scholarships || (scholarships.awards.length === 0 && scholarships.historical.length === 0) ? (
+          <Empty description="暂无奖学金记录" image={Empty.PRESENTED_IMAGE_SIMPLE} />
+        ) : (
+          <List
+            size="small"
+            dataSource={[
+              ...scholarships.awards.map((a) => ({
+                key: `aw-${a.id}`,
+                year: a.academicYear,
+                tag: SCHOLARSHIP_AWARD_LABEL[a.award as ScholarshipAward] ?? a.award,
+                color: 'gold',
+                project: null as string | null,
+                note: a.note,
+                isPending: false,
+                isHistorical: false,
+              })),
+              ...scholarships.historical.map((h) => ({
+                key: `hs-${h.id}`,
+                year: h.academicYear,
+                tag: h.rawAward,
+                color: 'green',
+                project: h.projectName,
+                note: h.note,
+                isPending: h.isPending,
+                isHistorical: true,
+              })),
+            ]}
+            renderItem={(item) => (
+              <List.Item>
+                <List.Item.Meta
+                  title={
+                    <Space size={6} wrap>
+                      <Typography.Text strong>{item.year} 学年</Typography.Text>
+                      {item.tag && <Tag color={item.color} style={{ marginInlineEnd: 0 }}>{item.tag}</Tag>}
+                      {item.project && <Tag color="blue" style={{ marginInlineEnd: 0 }}>{item.project}</Tag>}
+                      {item.isPending && <Tag color="orange" style={{ marginInlineEnd: 0 }}>待核实</Tag>}
+                    </Space>
+                  }
+                  description={item.note || (item.isHistorical ? '历史导入记录，最终获奖及发放以学校正式通知为准' : undefined)}
+                />
+              </List.Item>
+            )}
+          />
+        )}
+      </Card>
 
       <Card
         size="small"
