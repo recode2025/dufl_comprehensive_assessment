@@ -17,12 +17,13 @@ model User {
   username      String     @unique @db.VarChar(64)
   passwordHash  String     @db.VarChar(255)
   name          String     @db.VarChar(64)
-  role          String     @db.VarChar(32) // SUPER_ADMIN / GRADE_ADMIN / CLASS_LEADER / STUDENT
-  mustChangePwd Boolean    @default(true)
-  status        String     @default("ACTIVE") @db.VarChar(16)
-  failedCount   Int        @default(0)
-  lockedUntil   DateTime?
-  grade         Int? // GRADE_ADMIN 管辖年级
+  role            String     @db.VarChar(32) // SUPER_ADMIN / GRADE_ADMIN / SECOND_REVIEWER / CLASS_LEADER / STUDENT
+  canSecondReview Boolean    @default(false) // 叠加复审审核权（允许与 CLASS_LEADER / STUDENT 共存）
+  mustChangePwd   Boolean    @default(true)
+  status          String     @default("ACTIVE") @db.VarChar(16)
+  failedCount     Int        @default(0)
+  lockedUntil     DateTime?
+  grade           Int? // GRADE_ADMIN / SECOND_REVIEWER 管辖年级
   createdAt     DateTime   @default(now())
   updatedAt     DateTime   @updatedAt
   student       Student?

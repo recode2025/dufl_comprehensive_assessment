@@ -78,14 +78,14 @@ export class ApplicationsController {
   // ---------- 申请查询（班委/管理员/超管） ----------
 
   @Get('applications')
-  @Roles(Role.CLASS_LEADER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
+  @Roles(Role.CLASS_LEADER, Role.SECOND_REVIEWER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
   list(@CurrentUser() user: JwtUser, @Query() q: any) {
     if (!q.batchId) return { total: 0, page: 1, pageSize: 20, rows: [] };
     return this.apps.list(user, q);
   }
 
   @Get('applications/:id')
-  @Roles(Role.CLASS_LEADER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
+  @Roles(Role.CLASS_LEADER, Role.SECOND_REVIEWER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
   detail(@CurrentUser() user: JwtUser, @Param('id') id: string) {
     return this.apps.detail(user, id);
   }
@@ -116,7 +116,7 @@ export class ApplicationsController {
   }
 
   @Get('packages')
-  @Roles(Role.CLASS_LEADER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
+  @Roles(Role.CLASS_LEADER, Role.SECOND_REVIEWER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
   listPackages(@CurrentUser() user: JwtUser, @Query() q: any) {
     if (!q.batchId) return { total: 0, page: 1, pageSize: 20, rows: [] };
     return this.packages.list(user, q);

@@ -30,11 +30,20 @@ export class JwtAuthGuard implements CanActivate {
       this.prisma.user.findUnique({ where: { id: payload.id }, include: { student: true } }),
       this.prisma.refreshToken.findFirst({ where: { userId: payload.id, familyId: payload.sid, revokedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } }),
     ]);
-    if (!user || user.status === 'DISABLED' || !session || payload.role !== user.role) throw new UnauthorizedException('登录状态已失效，请重新登录');
+    if (!user || user.status === 'DISABLED' || !session || payload.role !== user.role || Boolean(payload.canSecondReview) !== Boolean(user.canSecondReview)) {
+      throw new UnauthorizedException('登录状态已失效，请重新登录');
+    }
     // 角色范围以数据库当前信息为准，避免班级或年级变动后继续使用旧权限。
-    request.user = { ...payload, username: user.username, name: user.name, role: user.role,
-      studentId: user.student?.id, classId: user.student?.classId,
-      grade: user.role === Role.GRADE_ADMIN ? user.grade : user.grade ?? user.student?.grade ?? null };
+    request.user = {
+      ...payload,
+      username: user.username,
+      name: user.name,
+      role: user.role,
+      canSecondReview: Boolean(user.canSecondReview),
+      studentId: user.student?.id,
+      classId: user.student?.classId,
+      grade: user.role === Role.GRADE_ADMIN || user.role === Role.SECOND_REVIEWER ? user.grade : user.grade ?? user.student?.grade ?? null,
+    };
     if (payload.mustChangePwd) {
       const pathname = String(request.path ?? request.url ?? '').split('?')[0];
       const allowed = (request.method === 'POST' && ['/api/v1/auth/change-password', '/api/v1/auth/logout'].includes(pathname)) ||

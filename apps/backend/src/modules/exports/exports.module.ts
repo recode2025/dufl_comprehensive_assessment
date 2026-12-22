@@ -28,7 +28,7 @@ export class ExportsController {
 
   /** 发起导出（CLASS 单班 / GRADE 全年级 / ACADEMIC 学业分单表 / MATERIALS 加分证明批量打包）。产物经 files/:uuid/download 下载 */
   @Post()
-  @Roles(Role.GRADE_ADMIN, Role.SUPER_ADMIN)
+  @Roles(Role.GRADE_ADMIN, Role.SECOND_REVIEWER, Role.SUPER_ADMIN)
   async create(@Body() dto: { batchId: string; scope: ExportScope; classId?: string; version?: number }, @CurrentUser() user: JwtUser) {
     if (!dto?.batchId || !dto.scope) throw new BadRequestException('参数错误');
     if (dto.scope === 'CLASS' && !dto.classId) throw new BadRequestException('班级导出须指定 classId');
@@ -44,12 +44,12 @@ export class ExportsController {
   }
 
   @Get('history')
-  @Roles(Role.GRADE_ADMIN, Role.SUPER_ADMIN)
+  @Roles(Role.GRADE_ADMIN, Role.SECOND_REVIEWER, Role.SUPER_ADMIN)
   async history(@Query('batchId') batchId?: string, @CurrentUser() user?: JwtUser) {
     if (!user) throw new BadRequestException('缺少用户身份');
     studentScope(user);
     const jobs = await this.prisma.importJob.findMany({
-      where: { kind: 'EXPORT', ...(batchId ? { batchId } : {}), ...(user.role === Role.GRADE_ADMIN ? { operatorId: user.id } : {}) },
+      where: { kind: 'EXPORT', ...(batchId ? { batchId } : {}), ...(user.role !== Role.SUPER_ADMIN ? { operatorId: user.id } : {}) },
       orderBy: { createdAt: 'desc' },
       take: 20,
       select: { id: true, batchId: true, status: true, progress: true, summary: true, resultFileId: true, createdAt: true, error: true },

@@ -66,10 +66,17 @@ export default function StudentLayout() {
             ))}
           </nav>
         )}
-        {user?.role === 'CLASS_LEADER' && (
-          <button className="zc-stu-logout" onClick={() => nav('/admin/review-first')} aria-label="班级初审工作台" title="班级初审工作台">
+        {(user?.role === 'CLASS_LEADER' || user?.canSecondReview) && (
+          <button
+            className="zc-stu-logout"
+            onClick={() => nav(user?.canSecondReview ? '/admin/review' : '/admin/review-first')}
+            aria-label={user?.canSecondReview ? '审核工作台' : '班级初审工作台'}
+            title={user?.canSecondReview ? '审核工作台' : '班级初审工作台'}
+          >
             <FileProtectOutlined />
-            <span style={{ marginLeft: 4 }}>{isDesktop ? '班级初审' : '初审'}</span>
+            <span style={{ marginLeft: 4 }}>
+              {user?.canSecondReview ? (isDesktop ? '审核工作台' : '工作台') : isDesktop ? '班级初审' : '初审'}
+            </span>
           </button>
         )}
         <button className="zc-stu-logout" onClick={doLogout} aria-label="退出登录" title="退出登录">

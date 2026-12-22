@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { ROLE_LABEL, Role } from '@zc/shared';
 import { JwtUser, login as apiLogin, logout as apiLogout, changePassword as apiChangePwd, restore } from '../api/auth';
 
 export type { JwtUser } from '../api/auth';
@@ -49,8 +50,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 }
 
 export const ROLE_TEXT: Record<JwtUser['role'], string> = {
-  SUPER_ADMIN: '超级管理员',
-  GRADE_ADMIN: '管理员',
-  CLASS_LEADER: '班级负责人',
-  STUDENT: '学生',
+  SUPER_ADMIN: ROLE_LABEL[Role.SUPER_ADMIN],
+  GRADE_ADMIN: ROLE_LABEL[Role.GRADE_ADMIN],
+  SECOND_REVIEWER: ROLE_LABEL[Role.SECOND_REVIEWER],
+  CLASS_LEADER: ROLE_LABEL[Role.CLASS_LEADER],
+  STUDENT: ROLE_LABEL[Role.STUDENT],
 };

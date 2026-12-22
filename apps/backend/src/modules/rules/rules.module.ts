@@ -150,7 +150,7 @@ export class RulesController {
 
   /** 下载统一加分导入模板（xlsx：学号 / 姓名 / 分值） */
   @Get('items/:id/unified-template')
-  @Roles(Role.GRADE_ADMIN)
+  @Roles(Role.GRADE_ADMIN, Role.SECOND_REVIEWER)
   async unifiedTemplate(@Param('id') id: string, @Res() res: Response) {
     const rule = await this.prisma.ruleItem.findUnique({ where: { id } });
     if (!rule) throw new BadRequestException('规则不存在');
@@ -173,7 +173,7 @@ export class RulesController {
    * 幂等：同一学生同一加分项重复导入按覆盖更新；该生已有个人申报记录则跳过并提示。
    */
   @Post('items/:id/unified-import')
-  @Roles(Role.GRADE_ADMIN)
+  @Roles(Role.GRADE_ADMIN, Role.SECOND_REVIEWER)
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 20 * 1024 * 1024 } }))
   async unifiedImport(
     @UploadedFile() file: Express.Multer.File,

@@ -43,7 +43,7 @@ export default function CasCallback() {
     get('/auth/me')
       .then(async (user: any) => {
         setUser(user);
-        const dest = user.role === 'STUDENT' ? await studentLanding() : '/admin';
+        const dest = user.role === 'STUDENT' && !user.canSecondReview ? await studentLanding() : '/admin';
         nav(dest, { replace: true });
       })
       .catch(() => setError('会话恢复失败，请重新登录'));

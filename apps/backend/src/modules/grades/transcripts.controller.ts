@@ -69,7 +69,7 @@ export class TranscriptsController {
   async studentTranscript(@CurrentUser() user: JwtUser, @Param('studentId') studentId: string, @Query('termKey') termKey?: string) {
     const student = await this.prisma.student.findUnique({ where: { id: studentId }, select: { id: true, classId: true, grade: true } });
     if (!student) throw new BadRequestException('学生不存在');
-    assertStudentScope(user, student);
+    assertStudentScope({ ...user, canSecondReview: false }, student);
     return this.transcripts.getStudentTranscript(student.id, termKey);
   }
 

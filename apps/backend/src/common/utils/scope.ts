@@ -1,28 +1,28 @@
 import { ForbiddenException } from '@nestjs/common';
-import { Role } from '@zc/shared';
+import { Role, hasSecondReview } from '@zc/shared';
 import { JwtUser } from '../decorators';
 
 export interface DataScope {
   /** 班委：强制限定的班级 id */
   forcedClassId?: string;
-  /** 管理员：管辖年级 */
+  /** 管理员 / 复审审核员：管辖年级 */
   grade?: number | null;
   isSuperAdmin: boolean;
 }
 
 /**
- * 服务端数据范围解析（防 IDOR）：班级负责人只能看本班、管理员按年级过滤。
- * 前端传入的 classId 参数对班委无效（一律强制本人班级）。
+ * 服务端数据范围解析（防 IDOR）：班级负责人只能看本班、管理员与复审审核员按年级过滤。
+ * 前端传入的 classId 参数对班委无效（一律强制本人班级）；叠加复审审核权后按管辖年级过滤。
  */
 export function resolveScope(user: JwtUser, requestedClassId?: string): DataScope {
   if (user.role === Role.SUPER_ADMIN) return { isSuperAdmin: true, grade: null };
+  if (user.role === Role.GRADE_ADMIN || hasSecondReview(user)) {
+    if (user.grade == null || !Number.isInteger(user.grade)) throw new ForbiddenException('账号未绑定年级，请联系管理员');
+    return { grade: user.grade, isSuperAdmin: false };
+  }
   if (user.role === Role.CLASS_LEADER) {
     if (!user.classId) throw new ForbiddenException('账号未绑定班级，请联系管理员');
     return { forcedClassId: user.classId, grade: null, isSuperAdmin: false };
-  }
-  if (user.role === Role.GRADE_ADMIN) {
-    if (user.grade == null || !Number.isInteger(user.grade)) throw new ForbiddenException('账号未绑定年级，请联系管理员');
-    return { grade: user.grade, isSuperAdmin: false };
   }
   throw new ForbiddenException('无权访问');
 }

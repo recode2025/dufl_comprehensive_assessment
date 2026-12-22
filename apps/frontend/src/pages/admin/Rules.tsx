@@ -312,6 +312,7 @@ function RuleItems() {
 
 function Whitelists() {
   const { message } = App.useApp();
+  const canEdit = useAuth().user?.role === 'SUPER_ADMIN';
   const [type, setType] = useState('COMP_A');
   const [q, setQ] = useState('');
   const [rows, setRows] = useState<any[]>([]);
@@ -345,9 +346,11 @@ function Whitelists() {
             prefix={<SearchOutlined />}
             onSearch={setQ}
           />
-          <Button size="small" icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>
-            批量追加
-          </Button>
+          {canEdit && (
+            <Button size="small" icon={<PlusOutlined />} onClick={() => setAddOpen(true)}>
+              批量追加
+            </Button>
+          )}
         </Space>
       }
     >
@@ -366,28 +369,32 @@ function Whitelists() {
             width: 160,
             render: (x: any) => (x ? <Typography.Text type="secondary" style={{ fontSize: 12 }}>{JSON.stringify(x)}</Typography.Text> : '-'),
           },
-          {
-            title: '操作',
-            width: 70,
-            render: (_, r: any) => (
-              <Button
-                type="link"
-                size="small"
-                danger
-                onClick={async () => {
-                  try {
-                    await removeWhitelist(r.id);
-                    message.success('已删除');
-                    load();
-                  } catch (e) {
-                    message.error(errMsg(e));
-                  }
-                }}
-              >
-                删除
-              </Button>
-            ),
-          },
+          ...(canEdit
+            ? [
+                {
+                  title: '操作',
+                  width: 70,
+                  render: (_: any, r: any) => (
+                    <Button
+                      type="link"
+                      size="small"
+                      danger
+                      onClick={async () => {
+                        try {
+                          await removeWhitelist(r.id);
+                          message.success('已删除');
+                          load();
+                        } catch (e) {
+                          message.error(errMsg(e));
+                        }
+                      }}
+                    >
+                      删除
+                    </Button>
+                  ),
+                },
+              ]
+            : []),
         ]}
       />
 

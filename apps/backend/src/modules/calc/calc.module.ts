@@ -42,7 +42,7 @@ export class CalcController {
       include: { student: { select: { studentNo: true, name: true, className: true, classId: true, grade: true } } },
     });
     if (!row) throw new BadRequestException('无计算结果');
-    assertStudentScope(user, row.student);
+    assertStudentScope({ ...user, canSecondReview: false }, row.student);
     return row;
   }
 }

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Alert, App, Button, Card, Form, Input, Modal, Popconfirm, Select, Space, Switch, Table, Tabs, Tag, Typography } from 'antd';
+import { Alert, App, Button, Card, Form, Input, InputNumber, Modal, Popconfirm, Select, Space, Switch, Table, Tabs, Tag, Typography } from 'antd';
 import { KeyOutlined, PlusOutlined, ReloadOutlined, SafetyCertificateOutlined, SendOutlined } from '@ant-design/icons';
 import { createAnnouncement, createUser, deleteAnnouncement, fetchAnnouncements, fetchApplySwitch, fetchAuditLogs, fetchBatches, fetchLoginPassphrase, fetchUsers, resetPwdBatch, updateApplySwitch, updateLoginPassphrase, updateUser } from '../../api';
 import { errMsg } from '../../api/client';
@@ -267,6 +267,39 @@ function Users() {
               />
             ),
           },
+          {
+            title: '复审审核权',
+            dataIndex: 'canSecondReview',
+            width: 110,
+            render: (v: boolean, row: any) =>
+              row.role === 'SUPER_ADMIN' || row.role === 'GRADE_ADMIN' || row.role === 'SECOND_REVIEWER' ? (
+                <Tag color="blue">自带</Tag>
+              ) : (
+                <Switch
+                  size="small"
+                  checked={!!v}
+                  disabled={row.id === me?.id}
+                  onChange={async (checked) => {
+                    try {
+                      await updateUser(row.id, { canSecondReview: checked });
+                      message.success(checked ? '已授予复审审核权（该账号需重新登录生效）' : '已撤销复审审核权');
+                      load();
+                    } catch (e) {
+                      message.error(errMsg(e));
+                    }
+                  }}
+                />
+              ),
+          },
+          {
+            title: '负责年级',
+            dataIndex: 'grade',
+            width: 90,
+            render: (g: number | null | undefined, row: any) => {
+              const eff = g ?? (row.role === 'CLASS_LEADER' || row.role === 'STUDENT' ? (row.canSecondReview ? row.student?.grade : null) : null);
+              return eff ?? '-';
+            },
+          },
           { title: '负责班级', dataIndex: 'classLeaderOf', width: 160, ellipsis: true, render: (c) => (c ? <Tag color="blue">{c.name}</Tag> : '-') },
           {
             title: '状态',
@@ -325,8 +358,8 @@ function Users() {
               <Select style={{ width: 150 }} options={Object.entries(ROLE_TEXT).filter(([v]) => v !== 'STUDENT').map(([v, l]) => ({ value: v, label: l }))} />
             </Form.Item>
           </Space>
-          <Form.Item name="grade" label="负责年级（管理员）">
-            <Input style={{ width: 180 }} placeholder="如 2025" />
+          <Form.Item name="grade" label="负责年级（管理员/复审审核员）">
+            <InputNumber style={{ width: 180 }} min={2000} max={2100} precision={0} placeholder="如 2025" />
           </Form.Item>
           <Form.Item name="password" label="初始密码（留空则随机生成）">
             <Input.Password style={{ width: 260 }} />

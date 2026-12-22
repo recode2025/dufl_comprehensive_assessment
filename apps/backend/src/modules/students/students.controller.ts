@@ -17,7 +17,7 @@ export class StudentsController {
   constructor(private prisma: PrismaService, private audit: AuditService, private studentsImport: StudentsImportService) {}
 
   @Get()
-  @Roles(Role.GRADE_ADMIN, Role.CLASS_LEADER)
+  @Roles(Role.GRADE_ADMIN, Role.SECOND_REVIEWER, Role.CLASS_LEADER)
   async list(
     @CurrentUser() user: JwtUser,
     @Query('grade') grade?: string,
@@ -48,7 +48,7 @@ export class StudentsController {
   }
 
   @Patch(':id')
-  @Roles(Role.GRADE_ADMIN)
+  @Roles(Role.GRADE_ADMIN, Role.SECOND_REVIEWER)
   async patch(@Param('id') id: string, @Body() dto: PatchStudentDto, @CurrentUser() user: JwtUser, @ClientIp() ip: string) {
     const data: any = {};
     if (dto.enrollStatus) data.enrollStatus = dto.enrollStatus;
@@ -64,7 +64,7 @@ export class StudentsController {
   }
 
   @Get('classes')
-  @Roles(Role.GRADE_ADMIN, Role.CLASS_LEADER)
+  @Roles(Role.GRADE_ADMIN, Role.SECOND_REVIEWER, Role.CLASS_LEADER)
   async classes(@Query('grade') grade: string | undefined, @CurrentUser() user: JwtUser) {
     const scope = studentScope(user);
     const where = { ...(scope.classId ? { id: scope.classId } : {}), ...(scope.grade != null ? { grade: scope.grade } : grade ? { grade: Number(grade) } : {}) };
@@ -78,7 +78,7 @@ export class StudentsController {
 
   /** 绑定班级负责人（班委账号） */
   @Post('classes/:id/leader')
-  @Roles(Role.GRADE_ADMIN)
+  @Roles(Role.GRADE_ADMIN, Role.SECOND_REVIEWER)
   async bindLeader(@Param('id') id: string, @Body() body: { userId?: string; studentNo?: string }, @CurrentUser() user: JwtUser, @ClientIp() ip: string) {
     const scope = studentScope(user);
     const clazz = await this.prisma.clazz.findFirst({ where: { id, ...(scope.grade != null ? { grade: scope.grade } : {}) } });

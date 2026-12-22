@@ -144,10 +144,11 @@ export class GradesController {
   @Get('students/:studentId')
   @Roles(Role.GRADE_ADMIN, Role.CLASS_LEADER)
   async studentGrades(@CurrentUser() user: JwtUser, @Param('studentId') studentId: string, @Query('batchId') batchId: string, @Query('term') term?: string) {
-    const scope = studentScope(user);
+    const effectiveUser = { ...user, canSecondReview: false };
+    const scope = studentScope(effectiveUser);
     const student = await this.prisma.student.findFirst({ where: { id: studentId, ...scope }, select: { classId: true, grade: true } });
     if (!student) throw new BadRequestException('学生不存在或无权查看');
-    assertStudentScope(user, student);
+    assertStudentScope(effectiveUser, student);
     const batch = await this.prisma.batch.findUnique({ where: { id: batchId } });
     if (!batch) throw new BadRequestException('批次不存在');
     const rows = await this.prisma.courseGrade.findMany({

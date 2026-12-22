@@ -284,7 +284,7 @@ export class AuthService {
     }
     const hash = await argon2.hash(newPassword);
     const rt = await this.prisma.$transaction(async (tx) => {
-      const changed = await tx.user.updateMany({ where: { id: userId, passwordHash: user.passwordHash, role: user.role, status: { not: 'DISABLED' } }, data: { passwordHash: hash, mustChangePwd: false } });
+      const changed = await tx.user.updateMany({ where: { id: userId, passwordHash: user.passwordHash, role: user.role, canSecondReview: Boolean(user.canSecondReview), status: { not: 'DISABLED' } }, data: { passwordHash: hash, mustChangePwd: false } });
       if (!changed.count) throw new UnauthorizedException('账号状态已变更，请重新登录');
       const currentSession = await tx.refreshToken.findFirst({ where: { userId, familyId: sessionFamily, revokedAt: null, expiresAt: { gt: new Date() } }, select: { id: true } });
       if (!currentSession) throw new UnauthorizedException('登录状态已失效，请重新登录');
@@ -304,6 +304,7 @@ export class AuthService {
       username: user.username,
       name: user.name,
       role: user.role,
+      canSecondReview: Boolean(user.canSecondReview),
       mustChangePwd: user.mustChangePwd && user.role !== 'STUDENT',
       student: user.student,
       grade: user.grade,
@@ -318,11 +319,12 @@ export class AuthService {
       username: user.username,
       name: user.name,
       role: user.role as Role,
+      canSecondReview: Boolean(user.canSecondReview),
       // 首登强制改密仅约束管理员；学生（学号后6位初始密码）免强制
       mustChangePwd: !!user.mustChangePwd && user.role !== 'STUDENT',
       studentId: user.student?.id,
       classId: user.student?.classId,
-      grade: user.role === Role.GRADE_ADMIN ? user.grade ?? null : user.grade ?? user.student?.grade ?? null,
+      grade: user.role === Role.GRADE_ADMIN || user.role === Role.SECOND_REVIEWER ? user.grade ?? null : user.grade ?? user.student?.grade ?? null,
     };
   }
 
@@ -332,7 +334,7 @@ export class AuthService {
 
   private async issueSessionForUser(user: any, ip: string, ua: string) {
     return this.prisma.$transaction(async (tx) => {
-      const locked = await tx.user.updateMany({ where: { id: user.id, updatedAt: user.updatedAt, passwordHash: user.passwordHash, role: user.role, grade: user.grade ?? null, mustChangePwd: user.mustChangePwd, status: { not: 'DISABLED' } }, data: { updatedAt: new Date(), failedCount: 0, lockedUntil: null } });
+      const locked = await tx.user.updateMany({ where: { id: user.id, updatedAt: user.updatedAt, passwordHash: user.passwordHash, role: user.role, canSecondReview: Boolean(user.canSecondReview), grade: user.grade ?? null, mustChangePwd: user.mustChangePwd, status: { not: 'DISABLED' } }, data: { updatedAt: new Date(), failedCount: 0, lockedUntil: null } });
       if (!locked.count) throw new UnauthorizedException('账号状态已变更，请重新登录');
       return this.issueRefresh(tx, user.id, ip, ua);
     });

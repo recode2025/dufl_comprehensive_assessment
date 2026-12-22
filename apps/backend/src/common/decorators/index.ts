@@ -6,6 +6,7 @@ export interface JwtUser {
   username: string;
   name: string;
   role: Role;
+  canSecondReview?: boolean;
   mustChangePwd: boolean;
   studentId?: string;
   classId?: string;

@@ -2,7 +2,7 @@ import { BadRequestException, Controller, Get, Logger, Module, Param, Post, Quer
 import { FileInterceptor } from '@nestjs/platform-express';
 import { Response } from 'express';
 import * as fs from 'node:fs';
-import { Role } from '@zc/shared';
+import { Role, hasSecondReview } from '@zc/shared';
 import { PrismaService } from '../../prisma/prisma.module';
 import { AuditService } from '../audit/audit.service';
 import { CurrentUser, JwtUser, Roles } from '../../common/decorators';
@@ -100,7 +100,7 @@ export class FilesController {
   /** 访问控制：超管全量，管理员和班委仅可访问其范围内的材料。 */
   private async assertAccess(user: JwtUser, uploaderId: string | null, fileObjectId: string) {
     if (user.role === Role.SUPER_ADMIN) return;
-    const scope = user.role === Role.GRADE_ADMIN || user.role === Role.CLASS_LEADER ? studentScope(user) : null;
+    const scope = user.role === Role.GRADE_ADMIN || user.role === Role.CLASS_LEADER || hasSecondReview(user) ? studentScope(user) : null;
     if (uploaderId && uploaderId === user.id) return;
 
     if (scope) {

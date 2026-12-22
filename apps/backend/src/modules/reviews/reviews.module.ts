@@ -1,5 +1,5 @@
 import { BadRequestException, Body, Controller, Get, Module, Post, Query } from '@nestjs/common';
-import { AppStatus, BatchStatus, PackageStatus, Role } from '@zc/shared';
+import { AppStatus, BatchStatus, PackageStatus, Role, hasSecondReview } from '@zc/shared';
 import { PrismaService } from '../../prisma/prisma.module';
 import { AuditService } from '../audit/audit.service';
 import { CurrentUser, JwtUser, Roles } from '../../common/decorators';
@@ -31,7 +31,7 @@ export class ReviewsController {
   // ---------- 初审（班委本班；管理员可代初） ----------
 
   @Post('first')
-  @Roles(Role.CLASS_LEADER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
+  @Roles(Role.CLASS_LEADER, Role.SECOND_REVIEWER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
   async firstReview(@Body() dto: FirstReviewDto, @CurrentUser() user: JwtUser) {
     if (!dto?.ids?.length || dto.ids.length > 100) throw new BadRequestException('请选择 1-100 条申请');
     const scope = studentScope(user);
@@ -39,8 +39,8 @@ export class ReviewsController {
       where: { id: { in: dto.ids }, status: AppStatus.SUBMITTED, ...(Object.keys(scope).length ? { student: scope } : {}) },
       include: { student: { select: { id: true, classId: true, userId: true, name: true } } },
     });
-    // 数据范围：班委仅本班
-    if (user.role === Role.CLASS_LEADER) {
+    // 数据范围：仅班委（无复审审核权）限定本班；复审审核员按管辖年级过滤
+    if (user.role === Role.CLASS_LEADER && !hasSecondReview(user)) {
       const illegal = apps.filter((a) => a.classId !== user.classId);
       if (illegal.length) throw new BadRequestException('包含非本班学生的申请，已拒绝');
     }
@@ -97,10 +97,10 @@ export class ReviewsController {
     return { processed: apps.length, status: toStatus };
   }
 
-  // ---------- 复审（管理员/超管，核定 grantedScore） ----------
+  // ---------- 复审（复审审核员/管理员/超管，核定 grantedScore） ----------
 
   @Post('second')
-  @Roles(Role.GRADE_ADMIN, Role.SUPER_ADMIN)
+  @Roles(Role.SECOND_REVIEWER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
   async secondReview(@Body() dto: SecondReviewDto, @CurrentUser() user: JwtUser) {
     if (!dto?.ids?.length || dto.ids.length > 100) throw new BadRequestException('请选择 1-100 条申请');
     const scope = studentScope(user);
@@ -178,7 +178,7 @@ export class ReviewsController {
   // ---------- 材料包初审（班委） ----------
 
   @Post('packages/first')
-  @Roles(Role.CLASS_LEADER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
+  @Roles(Role.CLASS_LEADER, Role.SECOND_REVIEWER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
   async packageFirst(@Body() dto: { ids: string[]; action: 'PASS' | 'REJECT'; comment?: string }, @CurrentUser() user: JwtUser) {
     if (!dto?.ids?.length || dto.ids.length > 100) throw new BadRequestException('请选择 1-100 个材料包');
     const scope = studentScope(user);
@@ -186,7 +186,7 @@ export class ReviewsController {
       where: { id: { in: dto.ids }, status: PackageStatus.SUBMITTED, ...(Object.keys(scope).length ? { student: scope } : {}) },
       include: { student: { select: { id: true, classId: true, userId: true } } },
     });
-    if (user.role === Role.CLASS_LEADER) {
+    if (user.role === Role.CLASS_LEADER && !hasSecondReview(user)) {
       const illegal = pkgs.filter((p) => p.student.classId !== user.classId);
       if (illegal.length) throw new BadRequestException('包含非本班学生的材料包，已拒绝');
     }
@@ -229,7 +229,7 @@ export class ReviewsController {
   // ---------- 审核统计（工作台顶栏） ----------
 
   @Get('stats')
-  @Roles(Role.CLASS_LEADER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
+  @Roles(Role.CLASS_LEADER, Role.SECOND_REVIEWER, Role.GRADE_ADMIN, Role.SUPER_ADMIN)
   async stats(@CurrentUser() user: JwtUser, @Query('batchId') batchId: string) {
     if (!batchId) throw new BadRequestException('缺少 batchId');
     const scope = studentScope(user);

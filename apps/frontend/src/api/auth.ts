@@ -4,7 +4,8 @@ export interface JwtUser {
   id: string;
   username: string;
   name: string;
-  role: 'SUPER_ADMIN' | 'GRADE_ADMIN' | 'CLASS_LEADER' | 'STUDENT';
+  role: 'SUPER_ADMIN' | 'GRADE_ADMIN' | 'SECOND_REVIEWER' | 'CLASS_LEADER' | 'STUDENT';
+  canSecondReview?: boolean;
   mustChangePwd: boolean;
   classId?: string | null;
   className?: string | null;

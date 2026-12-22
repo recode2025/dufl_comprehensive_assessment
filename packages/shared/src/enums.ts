@@ -1,10 +1,25 @@
 /** 全局枚举：以字符串常量形式存储于 DB（不用 Prisma enum，保证 MySQL/SQLite 双端兼容） */
 
 export enum Role {
-  SUPER_ADMIN = 'SUPER_ADMIN',   // 超级管理员
-  GRADE_ADMIN = 'GRADE_ADMIN',   // 年级管理员
-  CLASS_LEADER = 'CLASS_LEADER', // 班级负责人（班委）
-  STUDENT = 'STUDENT',           // 学生
+  SUPER_ADMIN = 'SUPER_ADMIN',         // 超级管理员
+  GRADE_ADMIN = 'GRADE_ADMIN',         // 年级管理员
+  SECOND_REVIEWER = 'SECOND_REVIEWER', // 复审审核员
+  CLASS_LEADER = 'CLASS_LEADER',       // 班级负责人（班委）
+  STUDENT = 'STUDENT',                 // 学生
+}
+
+export const ROLE_LABEL: Record<Role, string> = {
+  SUPER_ADMIN: '超级管理员',
+  GRADE_ADMIN: '管理员',
+  SECOND_REVIEWER: '复审审核员',
+  CLASS_LEADER: '班级负责人',
+  STUDENT: '学生',
+};
+
+/** 是否具备复审审核权（独立复审审核员角色，或叠加勾选了复审审核权的学生/班委） */
+export function hasSecondReview(user?: { role?: string | null; canSecondReview?: boolean | null } | null): boolean {
+  if (!user) return false;
+  return user.role === Role.SECOND_REVIEWER || Boolean(user.canSecondReview);
 }
 
 export enum UserStatus {

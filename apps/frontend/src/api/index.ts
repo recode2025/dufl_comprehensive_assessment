@@ -355,7 +355,7 @@ export const fetchExportHistory = (batchId?: string) => get<any[]>('/exports/his
 // ---------- 看板 / 系统 ----------
 export const fetchOverview = (batchId: string) => get<any>('/stats/overview', { batchId });
 export const fetchUsers = (params: any) => get<{ items: any[]; total: number }>('/users', params);
-export const createUser = (dto: { username: string; name: string; role: string; password?: string; grade?: number }) => post('/users', dto);
+export const createUser = (dto: { username: string; name: string; role: string; canSecondReview?: boolean; password?: string; grade?: number }) => post('/users', dto);
 export const updateUser = (id: string, dto: any) => patch(`/users/${id}`, dto);
 export const resetPwdBatch = (ids: string[]) => post<{ count: number }>('/users/reset-password-batch', { ids });
 export const fetchAuditLogs = (params: any) => get<{ items: any[]; total: number }>('/users/audit-logs', params);

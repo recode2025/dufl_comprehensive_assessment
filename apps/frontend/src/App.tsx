@@ -1,6 +1,7 @@
 import { Suspense, lazy } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Spin } from 'antd';
+import { hasSecondReview } from '@zc/shared';
 import { useAuth, JwtUser } from './store/auth';
 import Login from './pages/Login';
 // 页面与布局按路由懒加载：登录首屏保持同步加载（即开即用）；
@@ -53,8 +54,18 @@ function Gate({ children }: { children: React.ReactNode }) {
 function RoleGate({ roles, children }: { roles: JwtUser['role'][]; children: React.ReactNode }) {
   const { user } = useAuth();
   if (!user) return null;
-  const pass = user.role === 'SUPER_ADMIN' || roles.includes(user.role);
-  if (!pass) return <Navigate to={user.role === 'STUDENT' ? '/student/home' : user.role === 'CLASS_LEADER' ? '/admin/review-first' : '/admin/dashboard'} replace />;
+  const pass = user.role === 'SUPER_ADMIN' || roles.includes(user.role) || (roles.includes('SECOND_REVIEWER') && !!user.canSecondReview);
+  if (!pass) {
+    const dest =
+      user.role === 'STUDENT' && !user.canSecondReview
+        ? '/student/home'
+        : user.role === 'GRADE_ADMIN'
+          ? '/admin/dashboard'
+          : hasSecondReview(user)
+            ? '/admin/review'
+            : '/admin/review-first';
+    return <Navigate to={dest} replace />;
+  }
   return <>{children}</>;
 }
 
@@ -86,7 +97,7 @@ export default function App() {
     <Suspense fallback={<div style={FULL_SCREEN}><Spin size="large" delay={200} /></div>}>
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/cas/callback" element={<Navigate to={user?.role === 'STUDENT' ? '/student/home' : '/admin'} replace />} />
+      <Route path="/cas/callback" element={<Navigate to={user.role === 'STUDENT' && !user.canSecondReview ? '/student/home' : '/admin'} replace />} />
 
       {/* —— 学生端（移动优先） —— */}
       <Route path="/student" element={<Gate><RoleGate roles={['STUDENT', 'CLASS_LEADER']}><StudentLayout /></RoleGate></Gate>}>
@@ -100,24 +111,24 @@ export default function App() {
 
       {/* —— 班委 + 管理端（桌面优先） —— */}
       <Route path="/admin" element={<Gate><AdminLayout /></Gate>}>
-        <Route index element={<Navigate to={user?.role === 'CLASS_LEADER' ? 'review-first' : 'dashboard'} replace />} />
+        <Route index element={<Navigate to={user?.role === 'SUPER_ADMIN' || user?.role === 'GRADE_ADMIN' ? 'dashboard' : hasSecondReview(user) ? 'review' : 'review-first'} replace />} />
         <Route path="dashboard" element={<RoleGate roles={['GRADE_ADMIN']}><Dashboard /></RoleGate>} />
-        <Route path="batches" element={<RoleGate roles={['GRADE_ADMIN']}><Batches /></RoleGate>} />
-        <Route path="students" element={<RoleGate roles={['GRADE_ADMIN']}><Students /></RoleGate>} />
+        <Route path="batches" element={<RoleGate roles={['GRADE_ADMIN', 'SECOND_REVIEWER']}><Batches /></RoleGate>} />
+        <Route path="students" element={<RoleGate roles={['GRADE_ADMIN', 'SECOND_REVIEWER']}><Students /></RoleGate>} />
         <Route path="grades" element={<RoleGate roles={['GRADE_ADMIN']}><Grades /></RoleGate>} />
         <Route path="transcripts" element={<RoleGate roles={['GRADE_ADMIN']}><TranscriptsAdmin /></RoleGate>} />
-        <Route path="rules" element={<RoleGate roles={['GRADE_ADMIN']}><Rules /></RoleGate>} />
-        <Route path="review-first" element={<RoleGate roles={['CLASS_LEADER', 'GRADE_ADMIN']}><FirstReview /></RoleGate>} />
-        <Route path="review" element={<RoleGate roles={['GRADE_ADMIN']}><SecondReview /></RoleGate>} />
+        <Route path="rules" element={<RoleGate roles={['GRADE_ADMIN', 'SECOND_REVIEWER']}><Rules /></RoleGate>} />
+        <Route path="review-first" element={<RoleGate roles={['CLASS_LEADER', 'GRADE_ADMIN', 'SECOND_REVIEWER']}><FirstReview /></RoleGate>} />
+        <Route path="review" element={<RoleGate roles={['GRADE_ADMIN', 'SECOND_REVIEWER']}><SecondReview /></RoleGate>} />
         <Route path="calc" element={<RoleGate roles={['GRADE_ADMIN']}><Calc /></RoleGate>} />
         <Route path="publish" element={<RoleGate roles={['GRADE_ADMIN']}><Publish /></RoleGate>} />
-        <Route path="export" element={<RoleGate roles={['GRADE_ADMIN']}><ExportCenter /></RoleGate>} />
+        <Route path="export" element={<RoleGate roles={['GRADE_ADMIN', 'SECOND_REVIEWER']}><ExportCenter /></RoleGate>} />
         <Route path="scholarship" element={<RoleGate roles={['GRADE_ADMIN']}><Scholarship /></RoleGate>} />
         <Route path="historical-import" element={<RoleGate roles={[]}><HistoricalImport /></RoleGate>} />
         <Route path="system" element={<RoleGate roles={['GRADE_ADMIN']}><System /></RoleGate>} />
       </Route>
 
-      <Route path="/" element={<Navigate to={user ? (user.role === 'STUDENT' ? '/student/home' : '/admin') : '/login'} replace />} />
+      <Route path="/" element={<Navigate to={user ? (user.role === 'STUDENT' && !user.canSecondReview ? '/student/home' : '/admin') : '/login'} replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>

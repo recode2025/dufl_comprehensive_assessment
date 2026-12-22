@@ -41,7 +41,7 @@ export class BatchesController {
   ) {}
 
   @Get()
-  @Roles(Role.GRADE_ADMIN, Role.CLASS_LEADER)
+  @Roles(Role.GRADE_ADMIN, Role.SECOND_REVIEWER, Role.CLASS_LEADER)
   async list(@CurrentUser() user: JwtUser) {
     const scope = studentScope(user);
     const scoped = Object.keys(scope).length > 0;

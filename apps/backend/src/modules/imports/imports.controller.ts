@@ -152,7 +152,7 @@ export class ImportsController {
   }
 
   @Get('jobs/:id')
-  @Roles(Role.GRADE_ADMIN)
+  @Roles(Role.GRADE_ADMIN, Role.SECOND_REVIEWER)
   async job(@Param('id') id: string, @CurrentUser() user: JwtUser) {
     studentScope(user);
     const job = await this.prisma.importJob.findUnique({ where: { id } });
@@ -166,7 +166,7 @@ export class ImportsController {
   async listJobs(@Query('kind') kind: string | undefined, @Query('batchId') batchId: string | undefined, @CurrentUser() user: JwtUser) {
     studentScope(user);
     const jobs = await this.prisma.importJob.findMany({
-      where: { kind, batchId: batchId ?? undefined, ...(user.role === Role.GRADE_ADMIN ? { operatorId: user.id } : {}) },
+      where: { kind, batchId: batchId ?? undefined, ...(user.role !== Role.SUPER_ADMIN ? { operatorId: user.id } : {}) },
       orderBy: { createdAt: 'desc' },
       take: 20,
     });

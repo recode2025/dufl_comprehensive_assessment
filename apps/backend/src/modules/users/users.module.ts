@@ -1,5 +1,6 @@
 import { Body, Controller, DefaultValuePipe, Get, Module, Param, ParseIntPipe, Patch, Post, Query } from '@nestjs/common';
-import { IsArray, IsOptional, IsString } from 'class-validator';
+import { IsArray, IsBoolean, IsIn, IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Type } from 'class-transformer';
 import * as argon2 from 'argon2';
 import { Role } from '@zc/shared';
 import { env } from '../../config/env';
@@ -11,17 +12,19 @@ class CreateUserDto {
   @IsString() username: string;
   @IsString() name: string;
   /** 必须加装饰器：全局 ValidationPipe whitelist 会剥离无装饰器属性 */
-  @IsString() role: Role;
+  @IsIn(Object.values(Role)) role: Role;
+  @IsOptional() @IsBoolean() canSecondReview?: boolean;
   @IsOptional() @IsString() password?: string;
-  @IsOptional() grade?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(2000) @Max(2100) grade?: number;
 }
 
 class UpdateUserDto {
   @IsOptional() @IsString() name?: string;
-  @IsOptional() role?: Role;
+  @IsOptional() @IsIn(Object.values(Role)) role?: Role;
+  @IsOptional() @IsBoolean() canSecondReview?: boolean;
   @IsOptional() @IsString() password?: string;
   @IsOptional() status?: string;
-  @IsOptional() grade?: number;
+  @IsOptional() @Type(() => Number) @IsInt() @Min(2000) @Max(2100) grade?: number;
 }
 
 class ResetPwdBatchDto {
@@ -41,13 +44,19 @@ export class UsersController {
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page = 1,
     @Query('pageSize', new DefaultValuePipe(20), ParseIntPipe) pageSize = 20,
   ) {
-    const where: any = {};
-    if (role) where.role = role;
-    if (keyword) where.OR = [{ username: { contains: keyword } }, { name: { contains: keyword } }];
+    const filters: any[] = [];
+    if (role === Role.SECOND_REVIEWER) filters.push({ OR: [{ role: Role.SECOND_REVIEWER }, { canSecondReview: true }] });
+    else if (role) filters.push({ role });
+    if (keyword) filters.push({ OR: [{ username: { contains: keyword } }, { name: { contains: keyword } }] });
+    const where: any = filters.length ? { AND: filters } : {};
     const [items, total] = await this.prisma.$transaction([
       this.prisma.user.findMany({
         where,
-        select: { id: true, username: true, name: true, role: true, status: true, mustChangePwd: true, grade: true, createdAt: true, classLeaderOf: { select: { name: true } } },
+        select: {
+          id: true, username: true, name: true, role: true, canSecondReview: true, status: true, mustChangePwd: true, grade: true, createdAt: true,
+          classLeaderOf: { select: { name: true } },
+          student: { select: { grade: true } },
+        },
         skip: (page - 1) * pageSize,
         take: pageSize,
         orderBy: { createdAt: 'desc' },
@@ -62,23 +71,31 @@ export class UsersController {
   async create(@Body() dto: CreateUserDto, @CurrentUser('id') operatorId: string, @ClientIp() ip: string) {
     const hash = await argon2.hash(dto.password ?? 'Zc@' + Math.random().toString(36).slice(2, 10));
     const user = await this.prisma.user.create({
-      data: { username: dto.username, name: dto.name, role: dto.role, passwordHash: hash, mustChangePwd: dto.role !== Role.STUDENT, grade: dto.grade },
+      data: {
+        username: dto.username,
+        name: dto.name,
+        role: dto.role,
+        canSecondReview: Boolean(dto.canSecondReview),
+        passwordHash: hash,
+        mustChangePwd: dto.role !== Role.STUDENT,
+        grade: dto.grade,
+      },
     });
-    await this.audit.log({ operatorId, action: 'USER_UPDATE', resourceType: 'user', resourceId: user.id, detail: { action: 'create', role: dto.role }, ip });
+    await this.audit.log({ operatorId, action: 'USER_UPDATE', resourceType: 'user', resourceId: user.id, detail: { action: 'create', role: dto.role, canSecondReview: Boolean(dto.canSecondReview) }, ip });
     return { id: user.id };
   }
 
   @Patch(':id')
   @Roles(Role.SUPER_ADMIN)
   async update(@Param('id') id: string, @Body() dto: UpdateUserDto, @CurrentUser('id') operatorId: string, @ClientIp() ip: string) {
-    const data: any = { name: dto.name, role: dto.role, status: dto.status, grade: dto.grade };
+    const data: any = { name: dto.name, role: dto.role, canSecondReview: dto.canSecondReview, status: dto.status, grade: dto.grade };
     if (dto.password) data.passwordHash = await argon2.hash(dto.password);
     if (dto.password) {
       const current = await this.prisma.user.findUnique({ where: { id }, select: { role: true } });
       data.mustChangePwd = (dto.role ?? current?.role) !== Role.STUDENT;
     }
     Object.keys(data).forEach((k) => data[k] === undefined && delete data[k]);
-    const invalidate = dto.password !== undefined || dto.role !== undefined || dto.status !== undefined || dto.grade !== undefined;
+    const invalidate = dto.password !== undefined || dto.role !== undefined || dto.canSecondReview !== undefined || dto.status !== undefined || dto.grade !== undefined;
     await this.prisma.$transaction(async (tx) => {
       await tx.user.update({ where: { id }, data });
       if (invalidate) await tx.refreshToken.updateMany({ where: { userId: id, revokedAt: null }, data: { revokedAt: new Date() } });

@@ -124,7 +124,7 @@ export function AdminLoginForm({ gateToken, onBack, onGateRequired, onGateExpire
       message.success(`欢迎，${user.name}`);
       const from = (loc.state as { from?: string } | null)?.from;
       // 首登强制改密由布局内弹框承担；学生公示期直跳查分
-      const dest = from && from !== '/login' ? from : user.role === 'STUDENT' ? await studentLanding() : '/admin';
+      const dest = from && from !== '/login' ? from : user.role === 'STUDENT' && !user.canSecondReview ? await studentLanding() : '/admin';
       nav(dest, { replace: true });
     } catch (e) {
       const m = errMsg(e);
