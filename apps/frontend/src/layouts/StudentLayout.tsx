@@ -66,7 +66,7 @@ export default function StudentLayout() {
             ))}
           </nav>
         )}
-        {(user?.role === 'CLASS_LEADER' || user?.canSecondReview) && (
+        {isDesktop && (user?.role === 'CLASS_LEADER' || user?.canSecondReview) && (
           <button
             className="zc-stu-logout"
             onClick={() => nav(user?.canSecondReview ? '/admin/review' : '/admin/review-first')}
@@ -75,7 +75,7 @@ export default function StudentLayout() {
           >
             <FileProtectOutlined />
             <span style={{ marginLeft: 4 }}>
-              {user?.canSecondReview ? (isDesktop ? '审核工作台' : '工作台') : isDesktop ? '班级初审' : '初审'}
+              {user?.canSecondReview ? '审核工作台' : '班级初审'}
             </span>
           </button>
         )}

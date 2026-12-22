@@ -4,6 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { get, setAccessToken, setRefreshToken } from '../api/client';
 import { casAuthorizeUrl, markViaCas, studentLanding } from '../api';
 import { useAuth } from '../store/auth';
+import { isMobileViewport } from '../utils/mobile';
 
 /**
  * 跳转式 CAS 登录回调页。
@@ -43,7 +44,9 @@ export default function CasCallback() {
     get('/auth/me')
       .then(async (user: any) => {
         setUser(user);
-        const dest = user.role === 'STUDENT' && !user.canSecondReview ? await studentLanding() : '/admin';
+        const hasStudent = user.role === 'STUDENT' || user.role === 'CLASS_LEADER';
+        const useStudent = (user.role === 'STUDENT' && !user.canSecondReview) || (hasStudent && isMobileViewport());
+        const dest = useStudent ? await studentLanding() : '/admin';
         nav(dest, { replace: true });
       })
       .catch(() => setError('会话恢复失败，请重新登录'));

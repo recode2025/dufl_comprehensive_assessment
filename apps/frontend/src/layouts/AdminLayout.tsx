@@ -1,5 +1,5 @@
 import { Suspense, useMemo, useState } from 'react';
-import { Avatar, Dropdown, Layout, Menu } from 'antd';
+import { Avatar, Button, Dropdown, Layout, Menu, Result } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   CalculatorOutlined,
@@ -21,9 +21,10 @@ import {
   TeamOutlined,
   TrophyOutlined,
 } from '@ant-design/icons';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { hasSecondReview } from '@zc/shared';
 import { ROLE_TEXT, useAuth } from '../store/auth';
+import { useIsMobile } from '../utils/mobile';
 import ChangePasswordModal from '../components/ChangePasswordModal';
 import RouteFallback from '../components/RouteFallback';
 import PageErrorBoundary from '../components/PageErrorBoundary';
@@ -100,6 +101,7 @@ export default function AdminLayout() {
   const nav = useNavigate();
   const loc = useLocation();
   const [pwdOpen, setPwdOpen] = useState(false);
+  const isMobile = useIsMobile();
 
   const groups = useMemo(() => {
     if (user?.role === 'SUPER_ADMIN' || user?.role === 'GRADE_ADMIN') {
@@ -135,6 +137,28 @@ export default function AdminLayout() {
     }
     return { group: '', label: '管理控制台' };
   }, [groups, selected]);
+
+  // 手机端不支持管理/审核工作台：学生及兼任班委回到学生端，独立管理/审核账号提示使用电脑端。
+  if (isMobile) {
+    if (user?.role === 'STUDENT' || user?.role === 'CLASS_LEADER') {
+      return <Navigate to="/student/home" replace />;
+    }
+    return (
+      <div style={{ minHeight: '100vh', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 24, background: 'var(--zc-bg)' }}>
+        <Result
+          status="info"
+          title="工作台不支持手机端"
+          subTitle="请使用电脑浏览器访问管理或审核工作台。"
+          extra={
+            <Button type="primary" icon={<LogoutOutlined />} onClick={() => logout().finally(() => nav('/login', { replace: true }))}>
+              退出登录
+            </Button>
+          }
+        />
+        <ChangePasswordModal open={pwdOpen || !!user?.mustChangePwd} onClose={() => setPwdOpen(false)} />
+      </div>
+    );
+  }
 
   return (
     <Layout style={{ minHeight: '100vh' }}>

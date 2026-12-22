@@ -3,6 +3,7 @@ import { App, Button, Form, Input, Modal, Typography } from 'antd';
 import { ArrowLeftOutlined, LockOutlined, ReloadOutlined, SafetyOutlined, UserOutlined } from '@ant-design/icons';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { errMsg } from '../api/client';
+import { isMobileViewport } from '../utils/mobile';
 import { fetchCaptcha, login, studentLanding, verifyPassphrase } from '../api';
 import { useAuth } from '../store/auth';
 
@@ -123,8 +124,11 @@ export function AdminLoginForm({ gateToken, onBack, onGateRequired, onGateExpire
       setUser(user);
       message.success(`欢迎，${user.name}`);
       const from = (loc.state as { from?: string } | null)?.from;
-      // 首登强制改密由布局内弹框承担；学生公示期直跳查分
-      const dest = from && from !== '/login' ? from : user.role === 'STUDENT' && !user.canSecondReview ? await studentLanding() : '/admin';
+      // 首登强制改密由布局内弹框承担；手机端学生/班委（含叠加复审权）不跳转工作台
+      const hasStudent = user.role === 'STUDENT' || user.role === 'CLASS_LEADER';
+      const mobileStudent = hasStudent && isMobileViewport();
+      const safeFrom = from && from !== '/login' && !(mobileStudent && from.startsWith('/admin')) ? from : null;
+      const dest = safeFrom ?? ((user.role === 'STUDENT' && !user.canSecondReview) || mobileStudent ? await studentLanding() : '/admin');
       nav(dest, { replace: true });
     } catch (e) {
       const m = errMsg(e);

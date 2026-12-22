@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { Spin } from 'antd';
 import { hasSecondReview } from '@zc/shared';
 import { useAuth, JwtUser } from './store/auth';
+import { isMobileViewport } from './utils/mobile';
 import Login from './pages/Login';
 // 页面与布局按路由懒加载：登录首屏保持同步加载（即开即用）；
 // CAS 回调页（仅回跳时使用，内部含 Card/Result）与各角色布局/页面按需加载
@@ -69,6 +70,13 @@ function RoleGate({ roles, children }: { roles: JwtUser['role'][]; children: Rea
   return <>{children}</>;
 }
 
+function defaultHome(user: JwtUser): string {
+  const hasStudent = user.role === 'STUDENT' || user.role === 'CLASS_LEADER';
+  if (user.role === 'STUDENT' && !user.canSecondReview) return '/student/home';
+  if (hasStudent && isMobileViewport()) return '/student/home';
+  return '/admin';
+}
+
 export default function App() {
   const { user, ready } = useAuth();
   if (!user) {
@@ -97,7 +105,7 @@ export default function App() {
     <Suspense fallback={<div style={FULL_SCREEN}><Spin size="large" delay={200} /></div>}>
     <Routes>
       <Route path="/login" element={<Login />} />
-      <Route path="/cas/callback" element={<Navigate to={user.role === 'STUDENT' && !user.canSecondReview ? '/student/home' : '/admin'} replace />} />
+      <Route path="/cas/callback" element={<Navigate to={defaultHome(user)} replace />} />
 
       {/* —— 学生端（移动优先） —— */}
       <Route path="/student" element={<Gate><RoleGate roles={['STUDENT', 'CLASS_LEADER']}><StudentLayout /></RoleGate></Gate>}>
@@ -128,7 +136,7 @@ export default function App() {
         <Route path="system" element={<RoleGate roles={['GRADE_ADMIN']}><System /></RoleGate>} />
       </Route>
 
-      <Route path="/" element={<Navigate to={user ? (user.role === 'STUDENT' && !user.canSecondReview ? '/student/home' : '/admin') : '/login'} replace />} />
+      <Route path="/" element={<Navigate to={user ? defaultHome(user) : '/login'} replace />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
     </Suspense>
