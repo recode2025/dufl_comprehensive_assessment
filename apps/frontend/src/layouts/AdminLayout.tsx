@@ -36,30 +36,30 @@ interface NavItem {
   superOnly?: boolean;
 }
 
-/** 管理端菜单按学期工作流分组：数据准备 → 审核 → 计算发布 */
+/** 管理端菜单按业务域分组：概览与基础 → GPA 与均分 → 综测 → 系统 */
 const ADMIN_NAV: { group: string; items: NavItem[] }[] = [
-  { group: '概览', items: [{ key: '/admin/dashboard', icon: <DashboardOutlined />, label: '统计看板' }] },
   {
-    group: '数据准备',
+    group: '概览与基础',
     items: [
+      { key: '/admin/dashboard', icon: <DashboardOutlined />, label: '统计看板' },
       { key: '/admin/batches', icon: <PartitionOutlined />, label: '批次管理' },
       { key: '/admin/students', icon: <TeamOutlined />, label: '学生与班级' },
-      { key: '/admin/grades', icon: <ProfileOutlined />, label: '成绩导入与异常' },
-      { key: '/admin/transcripts', icon: <FileTextOutlined />, label: '成绩单与替代' },
       { key: '/admin/historical-import', icon: <FileAddOutlined />, label: '历史数据导入', superOnly: true },
-      { key: '/admin/rules', icon: <SafetyCertificateOutlined />, label: '规则字典' },
     ],
   },
   {
-    group: '审核',
+    group: 'GPA 与均分',
     items: [
+      { key: '/admin/transcripts', icon: <FileTextOutlined />, label: '成绩单与替代' },
+    ],
+  },
+  {
+    group: '综测',
+    items: [
+      { key: '/admin/grades', icon: <ProfileOutlined />, label: '成绩导入与异常' },
+      { key: '/admin/rules', icon: <SafetyCertificateOutlined />, label: '规则字典' },
       { key: '/admin/review-first', icon: <FileProtectOutlined />, label: '班级初审' },
       { key: '/admin/review', icon: <FileSearchOutlined />, label: '复审工作台' },
-    ],
-  },
-  {
-    group: '计算与发布',
-    items: [
       { key: '/admin/calc', icon: <CalculatorOutlined />, label: '计算引擎' },
       { key: '/admin/publish', icon: <SoundOutlined />, label: '发布与公示' },
       { key: '/admin/scholarship', icon: <TrophyOutlined />, label: '奖学金记录' },
