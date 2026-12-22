@@ -16,7 +16,7 @@ export const STUDENT_TARGETS: ColumnMappingEntry[] = [
   { target: 'gender', label: '性别', source: null, required: false },
   { target: 'college', label: '上课院系', source: null, required: false },
   { target: 'major', label: '专业名称', source: null, required: false },
-  { target: 'grade', label: '入学年份', source: null, required: false },
+  { target: 'grade', label: '当前所在级', source: null, required: false },
   { target: 'enrollStatusRaw', label: '学籍状态', source: null, required: false },
   { target: 'idCard', label: '身份证件号', source: null, required: false },
 ];
@@ -28,7 +28,7 @@ export const STUDENT_ALIASES: Record<string, string[]> = {
   gender: ['性别'],
   college: ['上课院系', '院系', '所属院系', '学院'],
   major: ['专业名称', '专业'],
-  grade: ['入学年份', '年级', '当前所在级'],
+  grade: ['当前所在级', '年级', '入学年份'],
   enrollStatusRaw: ['学籍状态', '学籍'],
   idCard: ['身份证件号', '身份证号', '证件号码'],
 };
