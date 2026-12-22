@@ -86,6 +86,8 @@ export default function Grades() {
   useEffect(loadCounts, [loadCounts]);
 
   const sum = useMemo(() => summarize(typeCounts), [typeCounts]);
+  const selectedBatch = batches.find((b) => b.id === batchId);
+  const isHistoricalBatch = Boolean(selectedBatch?.name?.includes('历史综测'));
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
@@ -97,19 +99,29 @@ export default function Grades() {
           <Button onClick={() => nav('/admin/transcripts')}>成绩单编辑与替代审核</Button>
         </div>
         {batchId && (
-          <div className={`zc-gr-gate ${sum.pendingGate > 0 ? 'block' : 'pass'}`}>
-            {sum.pendingGate > 0 ? <ExclamationCircleFilled /> : <CheckCircleFilled />}
+          <div className={`zc-gr-gate ${!isHistoricalBatch && sum.pendingGate > 0 ? 'block' : 'pass'}`}>
+            {!isHistoricalBatch && sum.pendingGate > 0 ? <ExclamationCircleFilled /> : <CheckCircleFilled />}
             <div className="zc-gr-gate-text">
-              <b>{canImport ? (sum.pendingGate > 0 ? `计算门禁：还有 ${sum.pendingGate} 条必须裁决` : '计算门禁已通过') : `本年级待裁决异常：${sum.pendingAll} 条`}</b>
+              <b>
+                {isHistoricalBatch
+                  ? '历史批次：无需裁决（仅综测引擎用）'
+                  : canImport
+                    ? (sum.pendingGate > 0 ? `计算门禁：还有 ${sum.pendingGate} 条必须裁决（仅综测）` : '计算门禁已通过（仅综测）')
+                    : `本年级待裁决异常：${sum.pendingAll} 条（仅综测）`}
+              </b>
               <span>
-                {!canImport ? '仅显示本年级记录；全批次导入及计算由超级管理员负责' : sum.pendingGate > 0
-                  ? '缺考、缓考未出、取消资格、等级制成绩清空后，批次才能进入「已计算」'
-                  : sum.pendingOther > 0
-                    ? `另有 ${sum.pendingOther} 条其他异常待处理（不阻塞计算）`
-                    : '没有待裁决的成绩异常'}
+                {isHistoricalBatch
+                  ? '此批次已导入历史总表并禁止重算，可直接发布；本页异常仅与综测计算有关，不影响实时 GPA / 均分 / 成绩单'
+                  : !canImport
+                    ? '仅显示本年级记录且仅与综测计算有关，不影响 GPA / 均分 / 成绩单；全批次导入及计算由超级管理员负责'
+                    : sum.pendingGate > 0
+                      ? '缺考、缓考未出、取消资格、等级制成绩清空后，批次才能进入「已计算」（不影响实时 GPA / 均分 / 成绩单）'
+                      : sum.pendingOther > 0
+                        ? `另有 ${sum.pendingOther} 条其他异常待处理（不阻塞计算，不影响实时 GPA / 均分 / 成绩单）`
+                        : '没有待裁决的综测计算异常（不影响实时 GPA / 均分 / 成绩单）'}
               </span>
             </div>
-            {sum.pendingAll > 0 && tab !== 'issues' && (
+            {!isHistoricalBatch && sum.pendingAll > 0 && tab !== 'issues' && (
               <Button type={sum.pendingGate > 0 ? 'primary' : 'default'} onClick={() => setTab('issues')}>
                 去裁决
               </Button>
@@ -129,10 +141,10 @@ export default function Grades() {
               label: (
                 <span className="zc-gr-tab">
                   异常裁决
-                  {sum.pendingAll > 0 && <Badge count={sum.pendingAll} size="small" overflowCount={999} />}
+                  {!isHistoricalBatch && sum.pendingAll > 0 && <Badge count={sum.pendingAll} size="small" overflowCount={999} />}
                 </span>
               ),
-              children: <IssuesPanel batchId={batchId} typeCounts={typeCounts} onCounts={setTypeCounts} />,
+              children: <IssuesPanel batchId={batchId} isHistoricalBatch={isHistoricalBatch} typeCounts={typeCounts} onCounts={setTypeCounts} />,
             },
             ...(canImport ? [{ key: 'registration', label: '综测登记表导入', children: <RegistrationTab batchId={batchId} /> }] : []),
           ]}
@@ -346,10 +358,12 @@ type BatchAction = { mode: 'IDS' | 'TYPE'; resolution: 'INCLUDED' | 'EXCLUDED'; 
 
 function IssuesPanel({
   batchId,
+  isHistoricalBatch,
   typeCounts,
   onCounts,
 }: {
   batchId: string;
+  isHistoricalBatch: boolean;
   typeCounts: TypeCount[];
   onCounts: (c: TypeCount[]) => void;
 }) {
@@ -449,7 +463,7 @@ function IssuesPanel({
     }
   };
 
-  // 「一键裁决」菜单：门禁类全部 + 当前筛选类型（跨分页）
+  // 「一键裁决」菜单：门禁类全部 + 全部类型待裁决 + 当前筛选类型（均跨分页）
   const typePending = type ? sum.pending.get(type) ?? 0 : 0;
   const bulkMenu: MenuProps['items'] = [
     {
@@ -458,6 +472,15 @@ function IssuesPanel({
       children: [
         { key: 'GATE:INCLUDED', label: '全部计入（按默认规则）', disabled: !sum.pendingGate },
         { key: 'GATE:EXCLUDED', label: '全部剔除不计', danger: true, disabled: !sum.pendingGate },
+      ],
+    },
+    { type: 'divider' as const },
+    {
+      type: 'group',
+      label: `全部类型待裁决（${sum.pendingAll}，含补考/重复行）`,
+      children: [
+        { key: 'ALL:INCLUDED', label: '全部按默认规则处理（计入）', disabled: !sum.pendingAll },
+        { key: 'ALL:EXCLUDED', label: '全部剔除不计', danger: true, disabled: !sum.pendingAll },
       ],
     },
     ...(type
@@ -476,12 +499,27 @@ function IssuesPanel({
   ];
   const onBulk: MenuProps['onClick'] = ({ key }) => {
     const [scope, res] = key.split(':') as [string, 'INCLUDED' | 'EXCLUDED'];
-    const isGate = scope === 'GATE';
-    setBatchOpen({ mode: 'TYPE', type: isGate ? '__GATE__' : scope, resolution: res, count: isGate ? sum.pendingGate : typePending });
+    if (scope === 'GATE') {
+      setBatchOpen({ mode: 'TYPE', type: '__GATE__', resolution: res, count: sum.pendingGate });
+    } else if (scope === 'ALL') {
+      setBatchOpen({ mode: 'TYPE', type: '__ALL__', resolution: res, count: sum.pendingAll });
+    } else {
+      setBatchOpen({ mode: 'TYPE', type: scope, resolution: res, count: typePending });
+    }
   };
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
+      <Alert
+        type="info"
+        showIcon
+        message="以下异常裁决仅与「综测计算引擎」有关，不影响实时 GPA、加权/算术均分及学生端成绩单"
+        description={
+          isHistoricalBatch
+            ? '当前为历史导入批次（已禁止重算），可直接前往「发布与公示」发布，此处异常无需逐条处理；如希望清空待裁决列表，可点下方「一键裁决 → 全部类型待裁决」一次处理。'
+            : '仅在后续新学期使用「计算引擎」计算综测分时才需要清空阻塞项；如需编辑学生成绩单条目或审核分数替代，请前往「成绩单与替代」。'
+        }
+      />
       {/* 类型筛选块：一眼看出每类还剩多少、哪些阻塞计算 */}
       <div className="zc-gr-types" role="group" aria-label="按异常类型筛选">
         <button type="button" aria-pressed={!type} className={`zc-gr-type ${!type ? 'active' : ''}`} onClick={() => pickType(undefined)}>
@@ -741,9 +779,11 @@ function IssuesPanel({
         <Typography.Paragraph type="secondary" style={{ margin: '8px 0', fontSize: 12 }}>
           {batchOpen?.mode === 'IDS'
             ? `仅作用于当前勾选的 ${batchOpen.ids?.length ?? 0} 条待裁决记录。`
-            : batchOpen?.type === '__GATE__'
-              ? `作用于${scopeLabel}全部缺考、缓考未出、取消资格、等级制成绩的待裁决记录（含其他分页）。`
-              : `作用于${scopeLabel}该类型的全部待裁决记录（含其他分页）。`}
+            : batchOpen?.type === '__ALL__'
+              ? `作用于${scopeLabel}全部类型的待裁决记录（含补考/重复成绩行及其他分页）；仅影响综测计算裁决标记，不影响实时 GPA / 均分 / 成绩单。`
+              : batchOpen?.type === '__GATE__'
+                ? `作用于${scopeLabel}全部缺考、缓考未出、取消资格、等级制成绩的待裁决记录（含其他分页）。`
+                : `作用于${scopeLabel}该类型的全部待裁决记录（含其他分页）。`}
         </Typography.Paragraph>
         <Input.TextArea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="备注（可选，记入审计）" maxLength={500} />
       </Modal>

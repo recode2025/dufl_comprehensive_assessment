@@ -121,6 +121,7 @@ export class GradesController {
     const scope = studentScope(user);
     const where: any = { batchId: dto.batchId, resolution: 'PENDING', ...(Object.keys(scope).length ? { student: scope } : {}) };
     if (dto.ids?.length) where.id = { in: dto.ids };
+    else if (dto.type === '__ALL__') { /* 不限制 issueType，清本范围全部待裁决 */ }
     else if (dto.type) where.issueType = dto.type;
     else where.issueType = { in: ['MISSING', 'DEFERRED_EMPTY', 'DISQUALIFIED', 'NON_NUMERIC_SCORE'] };
 
