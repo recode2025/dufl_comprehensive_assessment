@@ -617,6 +617,13 @@ function StudentTranscriptTab() {
               </div>
               <div className="zc-dim2-row"><span>年级 / 班级 / 专业排名</span><b className="zc-num">{fmtRank(s.avgRankGrade, s.totalInGrade)} · {fmtRank(s.avgRankClass, s.totalInClass)} · {fmtRank(s.avgRankMajor, s.totalInMajor)}</b></div>
             </section>
+            <section className="zc-dim2 moral">
+              <div className="zc-dim2-head">
+                <span className="zc-dim2-name">算术均分（不加权）</span>
+                <span className="zc-dim2-score zc-num">{fmtNum(s.simpleAvg)}</span>
+              </div>
+              <div className="zc-dim2-row"><span>年级 / 班级 / 专业排名</span><b className="zc-num">{fmtRank(s.simpleAvgRankGrade, s.totalInGrade)} · {fmtRank(s.simpleAvgRankClass, s.totalInClass)} · {fmtRank(s.simpleAvgRankMajor, s.totalInMajor)}</b></div>
+            </section>
           </div>
 
           <Card size="small" className="zc-list-card">

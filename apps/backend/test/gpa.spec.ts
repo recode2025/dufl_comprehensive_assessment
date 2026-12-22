@@ -60,8 +60,10 @@ describe('GPA / 均分 / 成绩单与排名（大外换算证明口径）', () =
     expect(m1.transcriptStatus).toBe('ACTIVE');
     // GPA = (1.2*4 + 4.0*2) / (4 + 2) = 12.8 / 6 = 2.1333 -> 2.13
     expect(tr.summary.gpa).toBe(2.13);
-    // 均分 = (62*4 + 90*2) / 6 = 428 / 6 = 71.3333 -> 71.33
+    // 加权均分 = (62*4 + 90*2) / 6 = 428 / 6 = 71.3333 -> 71.33
     expect(tr.summary.weightedAvg).toBe(71.33);
+    // 算术均分（不加权）= (62 + 90) / 2 = 76
+    expect(tr.summary.simpleAvg).toBe(76);
     expect(tr.summary.totalCredits).toBe(6);
     expect(tr.summary.courseCount).toBe(2);
   });
@@ -131,12 +133,12 @@ describe('GPA / 均分 / 成绩单与排名（大外换算证明口径）', () =
     expect(tr.rows.find((r) => r.id === 'm')!.transcriptStatus).toBe('ACTIVE');
   });
 
-  test('GPA 与均分分别按年级 / 班级 / 专业做 dense rank（排除非 NORMAL 学籍）', () => {
+  test('GPA、加权均分与算术均分分别按年级 / 班级 / 专业做 dense rank（排除非 NORMAL 学籍）', () => {
     const ranks = rankAcademicSummaries([
-      { studentId: 's1', grade: 2025, classId: 'c1', major: '软件工程', enrollStatus: 'NORMAL', gpa: 3.5, weightedAvg: 82 },
-      { studentId: 's2', grade: 2025, classId: 'c1', major: '软件工程', enrollStatus: 'NORMAL', gpa: 3.5, weightedAvg: 88 },
-      { studentId: 's3', grade: 2025, classId: 'c2', major: '软件工程', enrollStatus: 'NORMAL', gpa: 3.8, weightedAvg: 85 },
-      { studentId: 's4', grade: 2025, classId: 'c2', major: '大数据', enrollStatus: 'SUSPENDED', gpa: 4.0, weightedAvg: 95 },
+      { studentId: 's1', grade: 2025, classId: 'c1', major: '软件工程', enrollStatus: 'NORMAL', gpa: 3.5, weightedAvg: 82, simpleAvg: 89 },
+      { studentId: 's2', grade: 2025, classId: 'c1', major: '软件工程', enrollStatus: 'NORMAL', gpa: 3.5, weightedAvg: 88, simpleAvg: 84 },
+      { studentId: 's3', grade: 2025, classId: 'c2', major: '软件工程', enrollStatus: 'NORMAL', gpa: 3.8, weightedAvg: 85, simpleAvg: 89 },
+      { studentId: 's4', grade: 2025, classId: 'c2', major: '大数据', enrollStatus: 'SUSPENDED', gpa: 4.0, weightedAvg: 95, simpleAvg: 98 },
     ]);
     expect(ranks.get('s3')!.gpaRankGrade).toBe(1);
     expect(ranks.get('s1')!.gpaRankGrade).toBe(2);
@@ -144,9 +146,15 @@ describe('GPA / 均分 / 成绩单与排名（大外换算证明口径）', () =
     expect(ranks.get('s2')!.avgRankGrade).toBe(1);
     expect(ranks.get('s3')!.avgRankGrade).toBe(2);
     expect(ranks.get('s1')!.avgRankGrade).toBe(3);
+    expect(ranks.get('s1')!.simpleAvgRankGrade).toBe(1);
+    expect(ranks.get('s3')!.simpleAvgRankGrade).toBe(1);
+    expect(ranks.get('s2')!.simpleAvgRankGrade).toBe(2);
+    expect(ranks.get('s1')!.simpleAvgRankClass).toBe(1);
+    expect(ranks.get('s2')!.simpleAvgRankMajor).toBe(2);
     expect(ranks.get('s1')!.gpaRankClass).toBe(1);
     expect(ranks.get('s2')!.gpaRankMajor).toBe(2);
     expect(ranks.get('s4')!.gpaRankGrade).toBeNull();
     expect(ranks.get('s4')!.avgRankGrade).toBeNull();
+    expect(ranks.get('s4')!.simpleAvgRankGrade).toBeNull();
   });
 });

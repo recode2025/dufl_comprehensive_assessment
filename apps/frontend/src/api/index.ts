@@ -171,6 +171,15 @@ export interface TranscriptRowItem {
   replacedAt?: string | null;
 }
 
+export interface TranscriptTermSummary {
+  termKey: string;
+  gpa: number | null;
+  weightedAvg: number | null;
+  simpleAvg?: number | null;
+  totalCredits: number;
+  courseCount: number;
+}
+
 export interface TranscriptPayload {
   student: {
     id: string;
@@ -185,9 +194,11 @@ export interface TranscriptPayload {
   };
   termKey: string;
   availableTerms: string[];
+  termSummaries?: TranscriptTermSummary[];
   summary: {
     gpa: number | null;
     weightedAvg: number | null;
+    simpleAvg?: number | null;
     totalCredits: number;
     courseCount: number;
     hasRetake: boolean;
@@ -198,6 +209,9 @@ export interface TranscriptPayload {
     avgRankGrade: number | null;
     avgRankClass: number | null;
     avgRankMajor: number | null;
+    simpleAvgRankGrade?: number | null;
+    simpleAvgRankClass?: number | null;
+    simpleAvgRankMajor?: number | null;
     totalInGrade: number;
     totalInClass: number;
     totalInMajor: number;

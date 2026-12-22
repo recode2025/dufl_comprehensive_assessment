@@ -20,7 +20,7 @@ const TABS = [
   { key: '/student/home', label: '首页', icon: <AppstoreOutlined /> },
   { key: '/student/apply', label: '提材料', icon: <CloudUploadOutlined /> },
   { key: '/student/applications', label: '我的', icon: <ProfileOutlined /> },
-  { key: '/student/score', label: '查分', icon: <LineChartOutlined /> },
+  { key: '/student/score', label: '查综测', icon: <LineChartOutlined /> },
   { key: '/student/transcript', label: '成绩单', icon: <FileTextOutlined /> },
 ];
 

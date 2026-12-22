@@ -19,8 +19,8 @@ import {
   Upload,
 } from 'antd';
 import {
+  BarChartOutlined,
   BookOutlined,
-  CrownOutlined,
   DownloadOutlined,
   ExclamationCircleOutlined,
   FileImageOutlined,
@@ -68,9 +68,14 @@ const REP_COLOR: Record<string, string> = {
 const fmtNum = (v: number | null | undefined, digits = 2) =>
   v !== null && v !== undefined && Number.isFinite(Number(v)) ? Number(v).toFixed(digits) : '-';
 
-const fmtRank = (r: number | null | undefined, total: number | null | undefined) => {
-  if (r == null) return '未参与';
-  return total ? `第 ${r} / ${total} 名` : `第 ${r} 名`;
+const renderRankValue = (r: number | null | undefined, total: number | null | undefined) => {
+  if (r == null) return <span style={{ color: 'var(--zc-text-3)', fontWeight: 400 }}>未参与</span>;
+  return (
+    <>
+      第 {r} 名
+      {total ? <span className="zc-tr-rank-total">/ {total}</span> : null}
+    </>
+  );
 };
 
 const semesterLabel = (k: string) => {
@@ -178,11 +183,14 @@ export default function MyTranscript() {
   }, []);
 
   const cacheRef = useRef(new Map<string, TranscriptPayload>());
+  const reqSeqRef = useRef(0);
   const loadTranscript = useCallback(async (term: string, force = false) => {
+    const seq = ++reqSeqRef.current;
     if (!force) {
       const hit = cacheRef.current.get(term);
       if (hit) {
         setData(hit);
+        setLoading(false);
         setErr('');
         return;
       }
@@ -192,12 +200,14 @@ export default function MyTranscript() {
     try {
       const res = await fetchMyTranscript(term);
       cacheRef.current.set(term, res);
+      if (seq !== reqSeqRef.current) return;
       setData(res);
       if (term === 'ALL') setAllData(res);
     } catch (e) {
+      if (seq !== reqSeqRef.current) return;
       setErr(errMsg(e));
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) setLoading(false);
     }
   }, []);
 
@@ -333,55 +343,106 @@ export default function MyTranscript() {
   };
 
   const terms = useMemo(() => ['ALL', ...(data?.availableTerms ?? [])], [data?.availableTerms]);
+  const termStatsMap = useMemo(() => {
+    const map = new Map<string, { gpa: number | null; weightedAvg: number | null; totalCredits: number; courseCount: number }>();
+    for (const ts of data?.termSummaries ?? []) {
+      map.set(ts.termKey, ts);
+    }
+    for (const [k, payload] of cacheRef.current.entries()) {
+      if (!map.has(k)) {
+        map.set(k, {
+          gpa: payload.summary.gpa,
+          weightedAvg: payload.summary.weightedAvg,
+          totalCredits: payload.summary.totalCredits,
+          courseCount: payload.summary.courseCount,
+        });
+      }
+    }
+    if (data?.summary && !map.has(data.termKey)) {
+      map.set(data.termKey, {
+        gpa: data.summary.gpa,
+        weightedAvg: data.summary.weightedAvg,
+        totalCredits: data.summary.totalCredits,
+        courseCount: data.summary.courseCount,
+      });
+    }
+    return map;
+  }, [data]);
   const s = data?.summary;
 
   return (
     <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-      {/* 永久声明与换算规则/反馈入口（顶部必见） */}
-      <Alert
-        type="warning"
-        showIcon
-        icon={<ExclamationCircleOutlined />}
-        message={<b>{TRANSCRIPT_ACK_STATEMENT}</b>}
-        description={
-          <Space direction="vertical" size={6} style={{ width: '100%', marginTop: 4 }}>
-            <Typography.Text style={{ fontSize: 12 }}>
-              如果成绩与学校教务系统成绩单不一致，请填写反馈表单（收到通知后会第一时间处理）：
-              <a href={TRANSCRIPT_FEEDBACK_URL} target="_blank" rel="noopener noreferrer" style={{ wordBreak: 'break-all' }}>
-                {TRANSCRIPT_FEEDBACK_TITLE}
-              </a>
-            </Typography.Text>
-            <Space wrap size={8}>
-              <Button size="small" icon={<BookOutlined />} onClick={() => setRulesOpen(true)}>
-                查看 GPA 换算规则
-              </Button>
-              <Button size="small" icon={<DownloadOutlined />} loading={rulesDownloading} onClick={handleDownloadRules}>
-                下载换算证明（.docx）
-              </Button>
-            </Space>
-          </Space>
-        }
-      />
+      {/* 顶部精致声明条：保留必见免责声明 + 反馈入口 + 换算规则/原件下载 */}
+      <section className="zc-tr-notice" aria-label="重要声明与换算规则">
+        <div className="zc-tr-notice-body">
+          <div className="zc-tr-notice-title">
+            <ExclamationCircleOutlined />
+            <span>{TRANSCRIPT_ACK_STATEMENT}</span>
+          </div>
+          <div className="zc-tr-notice-sub">
+            如成绩与教务系统不一致，请填写反馈表（收到后第一时间处理）：
+            <a href={TRANSCRIPT_FEEDBACK_URL} target="_blank" rel="noopener noreferrer">
+              {TRANSCRIPT_FEEDBACK_TITLE}
+            </a>
+          </div>
+        </div>
+        <div className="zc-tr-notice-actions">
+          <Button size="small" icon={<BookOutlined />} onClick={() => setRulesOpen(true)}>
+            查看换算规则
+          </Button>
+          <Button size="small" icon={<DownloadOutlined />} loading={rulesDownloading} onClick={handleDownloadRules}>
+            下载换算证明（.docx）
+          </Button>
+        </div>
+      </section>
 
-      {/* 学期切换（复用查分页 zc-sc-batches，手机可横滑） */}
+      {/* 学期切换卡：每张均展示真实 GPA、均分与学分（桌面等宽网格，手机横向吸附滑动） */}
       {data && terms.length > 0 && (
-        <nav className="zc-sc-batches" aria-label="选择成绩单统计范围">
-          {terms.map((t) => (
-            <button
-              key={t}
-              type="button"
-              aria-pressed={t === termKey}
-              className={`zc-sc-batch ${t === termKey ? 'active' : ''}`}
-              onClick={() => setTermKey(t)}
-            >
-              <span>{semesterLabel(t)}</span>
-              {t === termKey && <b className="zc-num">{fmtNum(s?.gpa)}</b>}
-            </button>
-          ))}
+        <nav className="zc-tr-terms" aria-label="选择成绩单统计范围">
+          {terms.map((t) => {
+            const active = t === termKey;
+            const st = termStatsMap.get(t);
+            return (
+              <button
+                key={t}
+                type="button"
+                aria-pressed={active}
+                className={`zc-tr-term ${active ? 'active' : ''}`}
+                onClick={() => setTermKey(t)}
+              >
+                <div className="zc-tr-term-head">
+                  <span className="zc-tr-term-label">{semesterLabel(t)}</span>
+                  <span className="zc-tr-term-dot" aria-hidden />
+                </div>
+                <div className="zc-tr-term-val">
+                  <b className="zc-num">{st ? fmtNum(st.gpa) : '—'}</b>
+                  <i>GPA</i>
+                </div>
+                <div className="zc-tr-term-meta zc-num">
+                  {st ? `均分 ${fmtNum(st.weightedAvg)} · ${fmtNum(st.totalCredits, 1)} 学分` : '点击加载学期明细'}
+                </div>
+              </button>
+            );
+          })}
         </nav>
       )}
 
-      {loading && !data && <Card size="small" loading />}
+      {loading && !data && (
+        <div className="zc-tr-pane zc-swap" aria-busy="true" aria-label="正在加载成绩单">
+          <div className="zc-tr-skel-terms">
+            <div className="zc-tr-skel zc-tr-skel-term" />
+            <div className="zc-tr-skel zc-tr-skel-term" />
+            <div className="zc-tr-skel zc-tr-skel-term" />
+          </div>
+          <div className="zc-tr-skel-bar" />
+          <div className="zc-tr-skel-grid">
+            <div className="zc-tr-skel zc-tr-skel-card" />
+            <div className="zc-tr-skel zc-tr-skel-card" />
+            <div className="zc-tr-skel zc-tr-skel-card" />
+          </div>
+          <div className="zc-tr-skel zc-tr-skel-table" />
+        </div>
+      )}
       {err && !data && (
         <Card size="small">
           <Empty description={err} image={Empty.PRESENTED_IMAGE_SIMPLE} />
@@ -389,47 +450,41 @@ export default function MyTranscript() {
       )}
 
       {data && s && (
-        <>
-          {/* 顶部深色成绩单概览（复用 zc-report-hero） */}
-          <section className="zc-report-hero">
-            <div className="zc-report-top">
-              <div className="zc-report-main">
-                <div className="zc-report-label">实时平均学分绩点（GPA）</div>
-                <div className="zc-report-score zc-num">
-                  {s.gpa != null ? <CountUp value={s.gpa} /> : '-'}
-                </div>
-                <div className="zc-report-who">
-                  {data.student.className} · {data.student.name}（{data.student.studentNo}）
-                </div>
+        <div key={data.termKey} className={`zc-tr-pane zc-swap ${loading ? 'loading' : ''}`} aria-busy={loading}>
+          {/* 简洁信息与操作条（替代原深色大卡片） */}
+          <section className="zc-tr-bar" aria-label="学生信息与成绩单操作">
+            <div className="zc-tr-bar-info">
+              <div className="zc-tr-bar-who">
+                {data.student.className} · {data.student.name}（{data.student.studentNo}）
               </div>
-              <div className="zc-report-side">
-                <div className="zc-report-ranks">
-                  <span className="zc-rank-chip gold">
-                    <CrownOutlined /> GPA 年级 {fmtRank(s.gpaRankGrade, s.totalInGrade)}
-                  </span>
-                  <span className="zc-rank-chip">均分 {fmtNum(s.weightedAvg)}</span>
-                  <span className="zc-rank-chip">学分 {s.totalCredits}</span>
-                </div>
-                <div className="zc-report-meta">
-                  <span>{semesterLabel(data.termKey)} · 计入 {s.courseCount} 门</span>
-                  <span>更新于 {fmtTime(s.updatedAt)}</span>
-                </div>
+              <div className="zc-tr-bar-meta zc-num">
+                {semesterLabel(data.termKey)} · 计入 {s.courseCount} 门 · {fmtNum(s.totalCredits, 1)} 学分 · 更新于 {fmtTime(s.updatedAt)}
               </div>
+            </div>
+            <div className="zc-tr-bar-btns">
+              <Button size="small" type="primary" icon={<SwapOutlined />} onClick={() => openApplyModal()}>
+                申请分数替代
+              </Button>
+              <Button size="small" icon={<FileImageOutlined />} loading={imgLoading} onClick={handleGenerateImage}>
+                生成图片成绩单
+              </Button>
             </div>
           </section>
 
-          {/* 均分与三维度排名（复用 zc-dim2-grid / zc-dim2） */}
+          {/* 三维指标与排名卡片（对齐查综测 3 列卡片节奏：GPA / 加权均分 / 算术均分不加权） */}
           <div className="zc-dim2-grid">
             <section className="zc-dim2 academic">
               <div className="zc-dim2-head">
                 <span className="zc-dim2-ico"><ReadOutlined /></span>
                 <span className="zc-dim2-name">GPA 排名</span>
-                <span className="zc-dim2-score zc-num">{fmtNum(s.gpa)}</span>
+                <span className="zc-dim2-score zc-num">
+                  {s.gpa != null ? <CountUp value={s.gpa} /> : '-'}
+                </span>
               </div>
               <div>
-                <div className="zc-dim2-row"><span>年级排名</span><b className="zc-num">{fmtRank(s.gpaRankGrade, s.totalInGrade)}</b></div>
-                <div className="zc-dim2-row"><span>班级排名</span><b className="zc-num">{fmtRank(s.gpaRankClass, s.totalInClass)}</b></div>
-                <div className="zc-dim2-row"><span>专业排名</span><b className="zc-num">{fmtRank(s.gpaRankMajor, s.totalInMajor)}</b></div>
+                <div className="zc-dim2-row"><span>年级排名</span><b className="zc-num">{renderRankValue(s.gpaRankGrade, s.totalInGrade)}</b></div>
+                <div className="zc-dim2-row"><span>班级排名</span><b className="zc-num">{renderRankValue(s.gpaRankClass, s.totalInClass)}</b></div>
+                <div className="zc-dim2-row"><span>专业排名</span><b className="zc-num">{renderRankValue(s.gpaRankMajor, s.totalInMajor)}</b></div>
               </div>
             </section>
 
@@ -437,36 +492,43 @@ export default function MyTranscript() {
               <div className="zc-dim2-head">
                 <span className="zc-dim2-ico"><TrophyOutlined /></span>
                 <span className="zc-dim2-name">加权均分排名</span>
-                <span className="zc-dim2-score zc-num">{fmtNum(s.weightedAvg)}</span>
+                <span className="zc-dim2-score zc-num">
+                  {s.weightedAvg != null ? <CountUp value={s.weightedAvg} /> : '-'}
+                </span>
               </div>
               <div>
-                <div className="zc-dim2-row"><span>年级排名</span><b className="zc-num">{fmtRank(s.avgRankGrade, s.totalInGrade)}</b></div>
-                <div className="zc-dim2-row"><span>班级排名</span><b className="zc-num">{fmtRank(s.avgRankClass, s.totalInClass)}</b></div>
-                <div className="zc-dim2-row"><span>专业排名</span><b className="zc-num">{fmtRank(s.avgRankMajor, s.totalInMajor)}</b></div>
+                <div className="zc-dim2-row"><span>年级排名</span><b className="zc-num">{renderRankValue(s.avgRankGrade, s.totalInGrade)}</b></div>
+                <div className="zc-dim2-row"><span>班级排名</span><b className="zc-num">{renderRankValue(s.avgRankClass, s.totalInClass)}</b></div>
+                <div className="zc-dim2-row"><span>专业排名</span><b className="zc-num">{renderRankValue(s.avgRankMajor, s.totalInMajor)}</b></div>
+              </div>
+            </section>
+
+            <section className="zc-dim2 moral">
+              <div className="zc-dim2-head">
+                <span className="zc-dim2-ico"><BarChartOutlined /></span>
+                <span className="zc-dim2-name">
+                  算术均分
+                  <span className="zc-tr-pill">不加权</span>
+                </span>
+                <span className="zc-dim2-score zc-num">
+                  {s.simpleAvg != null ? <CountUp value={s.simpleAvg} /> : '-'}
+                </span>
+              </div>
+              <div>
+                <div className="zc-dim2-row"><span>年级排名</span><b className="zc-num">{renderRankValue(s.simpleAvgRankGrade, s.totalInGrade)}</b></div>
+                <div className="zc-dim2-row"><span>班级排名</span><b className="zc-num">{renderRankValue(s.simpleAvgRankClass, s.totalInClass)}</b></div>
+                <div className="zc-dim2-row"><span>专业排名</span><b className="zc-num">{renderRankValue(s.simpleAvgRankMajor, s.totalInMajor)}</b></div>
               </div>
             </section>
           </div>
 
-          {/* 重修与分数替代提示 + 申请入口 + 导出图片按钮 */}
-          <Alert
-            type={s.hasRetake ? 'warning' : 'info'}
-            showIcon
-            message={
-              s.hasRetake
-                ? `检测到重修课程（同名不同开课编号会分别计入 GPA 与均分）。如需分数替代，请联系教务处。`
-                : '如需办理重修等课程分数替代，请联系教务处并提交相关证明材料。'
-            }
-            action={
-              <Space wrap size={8}>
-                <Button size="small" type="primary" icon={<SwapOutlined />} onClick={() => openApplyModal()}>
-                  申请分数替代
-                </Button>
-                <Button size="small" icon={<FileImageOutlined />} loading={imgLoading} onClick={handleGenerateImage}>
-                  生成图片成绩单
-                </Button>
-              </Space>
-            }
-          />
+          {s.hasRetake && (
+            <Alert
+              type="warning"
+              showIcon
+              message="检测到重修课程：同名不同开课编号会分别计入 GPA 与均分。如需分数替代，请联系教务处并点击上方「申请分数替代」上传证明材料。"
+            />
+          )}
 
           {/* 科目成绩明细 */}
           <Card
@@ -586,7 +648,7 @@ export default function MyTranscript() {
               {data.disclaimer || TRANSCRIPT_DISCLAIMER}
             </Typography.Paragraph>
           </Card>
-        </>
+        </div>
       )}
 
       {/* 我的分数替代申请 */}

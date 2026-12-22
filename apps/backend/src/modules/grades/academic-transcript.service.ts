@@ -288,6 +288,7 @@ export class AcademicTranscriptService {
         enrollStatus: string;
         gpa: number | null;
         weightedAvg: number | null;
+        simpleAvg: number | null;
         totalCredits: number;
         courseCount: number;
         hasRetake: boolean;
@@ -306,6 +307,7 @@ export class AcademicTranscriptService {
           enrollStatus: s.enrollStatus,
           gpa: summary.gpa,
           weightedAvg: summary.weightedAvg,
+          simpleAvg: summary.simpleAvg,
           totalCredits: summary.totalCredits,
           courseCount: summary.courseCount,
           hasRetake: summary.hasRetake,
@@ -320,6 +322,7 @@ export class AcademicTranscriptService {
           termKey,
           gpa: row.gpa,
           weightedAvg: row.weightedAvg,
+          simpleAvg: row.simpleAvg,
           totalCredits: row.totalCredits,
           courseCount: row.courseCount,
           gpaRankGrade: rk.gpaRankGrade,
@@ -328,6 +331,9 @@ export class AcademicTranscriptService {
           avgRankGrade: rk.avgRankGrade,
           avgRankClass: rk.avgRankClass,
           avgRankMajor: rk.avgRankMajor,
+          simpleAvgRankGrade: rk.simpleAvgRankGrade,
+          simpleAvgRankClass: rk.simpleAvgRankClass,
+          simpleAvgRankMajor: rk.simpleAvgRankMajor,
           cohortGrade: row.grade,
           cohortClassId: row.classId,
           cohortMajor: row.major,
@@ -426,6 +432,7 @@ export class AcademicTranscriptService {
             termKey,
             gpa: summary.gpa,
             weightedAvg: summary.weightedAvg,
+            simpleAvg: summary.simpleAvg,
             totalCredits: summary.totalCredits,
             courseCount: summary.courseCount,
             cohortGrade: s.grade,
@@ -436,6 +443,7 @@ export class AcademicTranscriptService {
           update: {
             gpa: summary.gpa,
             weightedAvg: summary.weightedAvg,
+            simpleAvg: summary.simpleAvg,
             totalCredits: summary.totalCredits,
             courseCount: summary.courseCount,
             cohortGrade: s.grade,
@@ -486,6 +494,7 @@ export class AcademicTranscriptService {
           enrollStatus: s?.enrollStatus ?? 'NORMAL',
           gpa: r.gpa === null ? null : Number(r.gpa),
           weightedAvg: r.weightedAvg === null ? null : Number(r.weightedAvg),
+          simpleAvg: r.simpleAvg === null || r.simpleAvg === undefined ? null : Number(r.simpleAvg),
         };
       });
       const ranks = rankAcademicSummaries(inputs);
@@ -501,6 +510,9 @@ export class AcademicTranscriptService {
           r.avgRankGrade !== rk.avgRankGrade ||
           r.avgRankClass !== rk.avgRankClass ||
           r.avgRankMajor !== rk.avgRankMajor ||
+          r.simpleAvgRankGrade !== rk.simpleAvgRankGrade ||
+          r.simpleAvgRankClass !== rk.simpleAvgRankClass ||
+          r.simpleAvgRankMajor !== rk.simpleAvgRankMajor ||
           r.cohortClassId !== cohortClassId ||
           r.cohortMajor !== cohortMajor
         ) {
@@ -513,6 +525,9 @@ export class AcademicTranscriptService {
               avgRankGrade: rk.avgRankGrade,
               avgRankClass: rk.avgRankClass,
               avgRankMajor: rk.avgRankMajor,
+              simpleAvgRankGrade: rk.simpleAvgRankGrade,
+              simpleAvgRankClass: rk.simpleAvgRankClass,
+              simpleAvgRankMajor: rk.simpleAvgRankMajor,
               cohortClassId,
               cohortMajor,
             },
@@ -597,13 +612,37 @@ export class AcademicTranscriptService {
       .filter((list) => new Set(list.map((x) => x.courseCode)).size >= 2)
       .map((list) => list.map((x) => ({ id: x.id, termKey: x.termKey, courseCode: x.courseCode, courseName: x.courseName, scoreText: x.scoreFlag || x.scoreText || '-' })));
 
+    const termSummaries = [
+      {
+        termKey: ALL_TERM,
+        gpa: fullTranscript.summary.gpa,
+        weightedAvg: fullTranscript.summary.weightedAvg,
+        simpleAvg: fullTranscript.summary.simpleAvg,
+        totalCredits: fullTranscript.summary.totalCredits,
+        courseCount: fullTranscript.summary.courseCount,
+      },
+      ...availableTerms.map((tk) => {
+        const ts = tk === termKey ? activeTranscript.summary : buildTranscript(allGrades.filter((g) => g.termKey === tk).map(toInput)).summary;
+        return {
+          termKey: tk,
+          gpa: ts.gpa,
+          weightedAvg: ts.weightedAvg,
+          simpleAvg: ts.simpleAvg,
+          totalCredits: ts.totalCredits,
+          courseCount: ts.courseCount,
+        };
+      }),
+    ];
+
     return {
       student,
       termKey,
       availableTerms,
+      termSummaries,
       summary: {
         gpa: activeTranscript.summary.gpa,
         weightedAvg: activeTranscript.summary.weightedAvg,
+        simpleAvg: activeTranscript.summary.simpleAvg,
         totalCredits: activeTranscript.summary.totalCredits,
         courseCount: activeTranscript.summary.courseCount,
         hasRetake: rows.some((r) => r.isRetake || r.hasRetakeSibling),
@@ -614,6 +653,9 @@ export class AcademicTranscriptService {
         avgRankGrade: summaryRow?.avgRankGrade ?? null,
         avgRankClass: summaryRow?.avgRankClass ?? null,
         avgRankMajor: summaryRow?.avgRankMajor ?? null,
+        simpleAvgRankGrade: summaryRow?.simpleAvgRankGrade ?? null,
+        simpleAvgRankClass: summaryRow?.simpleAvgRankClass ?? null,
+        simpleAvgRankMajor: summaryRow?.simpleAvgRankMajor ?? null,
         totalInGrade,
         totalInClass,
         totalInMajor,
@@ -956,6 +998,7 @@ function summaryChanged(prev: any, next: any): boolean {
   return (
     !sameNum(prev.gpa, next.gpa) ||
     !sameNum(prev.weightedAvg, next.weightedAvg) ||
+    !sameNum(prev.simpleAvg, next.simpleAvg) ||
     !sameNum(prev.totalCredits, next.totalCredits) ||
     prev.courseCount !== next.courseCount ||
     prev.gpaRankGrade !== next.gpaRankGrade ||
@@ -964,6 +1007,9 @@ function summaryChanged(prev: any, next: any): boolean {
     prev.avgRankGrade !== next.avgRankGrade ||
     prev.avgRankClass !== next.avgRankClass ||
     prev.avgRankMajor !== next.avgRankMajor ||
+    prev.simpleAvgRankGrade !== next.simpleAvgRankGrade ||
+    prev.simpleAvgRankClass !== next.simpleAvgRankClass ||
+    prev.simpleAvgRankMajor !== next.simpleAvgRankMajor ||
     prev.cohortGrade !== next.cohortGrade ||
     prev.cohortClassId !== next.cohortClassId ||
     prev.cohortMajor !== next.cohortMajor ||

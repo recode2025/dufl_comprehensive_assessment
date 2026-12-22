@@ -290,26 +290,31 @@ model StudentAcademicSummary {
   id            String   @id @default(cuid())
   studentId     String
   termKey       String   @default("ALL") @db.VarChar(16)
-  gpa           Decimal? @db.Decimal(4,2)
-  weightedAvg   Decimal? @db.Decimal(6,2)
-  totalCredits  Decimal  @default(0) @db.Decimal(6,1)
-  courseCount   Int      @default(0)
-  gpaRankGrade  Int?
-  gpaRankClass  Int?
-  gpaRankMajor  Int?
-  avgRankGrade  Int?
-  avgRankClass  Int?
-  avgRankMajor  Int?
-  cohortGrade   Int
-  cohortClassId String   @db.VarChar(191)
-  cohortMajor   String   @default("") @db.VarChar(128)
-  hasRetake     Boolean  @default(false)
-  updatedAt     DateTime @updatedAt
-  student       Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
+  gpa             Decimal? @db.Decimal(4,2)
+  weightedAvg     Decimal? @db.Decimal(6,2)
+  simpleAvg       Decimal? @db.Decimal(6,2)
+  totalCredits    Decimal  @default(0) @db.Decimal(6,1)
+  courseCount     Int      @default(0)
+  gpaRankGrade    Int?
+  gpaRankClass    Int?
+  gpaRankMajor    Int?
+  avgRankGrade    Int?
+  avgRankClass    Int?
+  avgRankMajor    Int?
+  simpleAvgRankGrade Int?
+  simpleAvgRankClass Int?
+  simpleAvgRankMajor Int?
+  cohortGrade     Int
+  cohortClassId   String   @db.VarChar(191)
+  cohortMajor     String   @default("") @db.VarChar(128)
+  hasRetake       Boolean  @default(false)
+  updatedAt       DateTime @updatedAt
+  student         Student  @relation(fields: [studentId], references: [id], onDelete: Cascade)
 
   @@unique([studentId, termKey])
   @@index([termKey, cohortGrade, gpa])
   @@index([termKey, cohortGrade, weightedAvg])
+  @@index([termKey, cohortGrade, simpleAvg])
   @@index([termKey, cohortClassId])
   @@index([termKey, cohortMajor])
 }

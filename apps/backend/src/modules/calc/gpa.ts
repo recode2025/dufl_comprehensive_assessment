@@ -99,6 +99,7 @@ export interface TranscriptRow extends TranscriptGradeInput {
 export interface TranscriptSummary {
   gpa: number | null;
   weightedAvg: number | null;
+  simpleAvg: number | null;
   totalCredits: number;
   courseCount: number;
   hasRetake: boolean;
@@ -279,6 +280,8 @@ export function buildTranscript(grades: TranscriptGradeInput[]): TranscriptResul
   let sumCreditGPA = new Decimal(0);
   let sumCreditScore = new Decimal(0);
   let sumCreditAvg = new Decimal(0);
+  let sumSimpleScore = new Decimal(0);
+  let countSimpleAvg = 0;
   let courseCount = 0;
   let retakeCourseCount = 0;
 
@@ -312,6 +315,8 @@ export function buildTranscript(grades: TranscriptGradeInput[]): TranscriptResul
       if (numScore !== null) {
         sumCreditScore = sumCreditScore.plus(numScore.times(credit));
         sumCreditAvg = sumCreditAvg.plus(credit);
+        sumSimpleScore = sumSimpleScore.plus(numScore);
+        countSimpleAvg++;
         countedInAvg = true;
       }
       if (countedInGpa || countedInAvg) courseCount++;
@@ -348,6 +353,7 @@ export function buildTranscript(grades: TranscriptGradeInput[]): TranscriptResul
 
   const gpa = sumCreditGPA.gt(0) ? toNum(round2(sumCreditGP.div(sumCreditGPA))) : null;
   const weightedAvg = sumCreditAvg.gt(0) ? toNum(round2(sumCreditScore.div(sumCreditAvg))) : null;
+  const simpleAvg = countSimpleAvg > 0 ? toNum(round2(sumSimpleScore.div(countSimpleAvg))) : null;
   const totalCredits = toNum((sumCreditGPA.gte(sumCreditAvg) ? sumCreditGPA : sumCreditAvg).toDecimalPlaces(1, Decimal.ROUND_HALF_UP));
 
   return {
@@ -355,6 +361,7 @@ export function buildTranscript(grades: TranscriptGradeInput[]): TranscriptResul
     summary: {
       gpa,
       weightedAvg,
+      simpleAvg,
       totalCredits,
       courseCount,
       hasRetake: retakeCourseCount > 0 || hasRetakeSiblingCodes.size > 0,
@@ -371,6 +378,7 @@ export interface RankInputRow {
   enrollStatus: string;
   gpa: number | null;
   weightedAvg: number | null;
+  simpleAvg?: number | null;
 }
 
 export interface RankOutput {
@@ -380,6 +388,9 @@ export interface RankOutput {
   avgRankGrade: number | null;
   avgRankClass: number | null;
   avgRankMajor: number | null;
+  simpleAvgRankGrade: number | null;
+  simpleAvgRankClass: number | null;
+  simpleAvgRankMajor: number | null;
 }
 
 function denseRankBy<T extends { studentId: string }>(
@@ -412,6 +423,9 @@ export function rankAcademicSummaries(rows: RankInputRow[]): Map<string, RankOut
       avgRankGrade: null,
       avgRankClass: null,
       avgRankMajor: null,
+      simpleAvgRankGrade: null,
+      simpleAvgRankClass: null,
+      simpleAvgRankMajor: null,
     });
   }
 
@@ -440,14 +454,17 @@ export function rankAcademicSummaries(rows: RankInputRow[]): Map<string, RankOut
   for (const list of byGrade.values()) {
     denseRankBy(list, (x) => x.gpa, (id, rank) => { out.get(id)!.gpaRankGrade = rank; });
     denseRankBy(list, (x) => x.weightedAvg, (id, rank) => { out.get(id)!.avgRankGrade = rank; });
+    denseRankBy(list, (x) => x.simpleAvg ?? null, (id, rank) => { out.get(id)!.simpleAvgRankGrade = rank; });
   }
   for (const list of byClass.values()) {
     denseRankBy(list, (x) => x.gpa, (id, rank) => { out.get(id)!.gpaRankClass = rank; });
     denseRankBy(list, (x) => x.weightedAvg, (id, rank) => { out.get(id)!.avgRankClass = rank; });
+    denseRankBy(list, (x) => x.simpleAvg ?? null, (id, rank) => { out.get(id)!.simpleAvgRankClass = rank; });
   }
   for (const list of byMajor.values()) {
     denseRankBy(list, (x) => x.gpa, (id, rank) => { out.get(id)!.gpaRankMajor = rank; });
     denseRankBy(list, (x) => x.weightedAvg, (id, rank) => { out.get(id)!.avgRankMajor = rank; });
+    denseRankBy(list, (x) => x.simpleAvg ?? null, (id, rank) => { out.get(id)!.simpleAvgRankMajor = rank; });
   }
 
   return out;

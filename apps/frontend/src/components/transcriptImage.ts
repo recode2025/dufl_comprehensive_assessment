@@ -158,35 +158,32 @@ export async function renderTranscriptImage(data: TranscriptPayload): Promise<st
     ctx.fillText(ellipsize(ctx, v, TABLE_W / 3 - 110), ix + 78, iy);
   });
 
-  // KPI 与排名卡片行
+  // KPI 与排名卡片行（3 张宽卡：GPA / 加权均分 / 算术均分不加权，各含年级/班级/专业排名）
   y += INFO_H + 18;
-  const gap = 14;
-  const cardW = (TABLE_W - gap * 3) / 4;
+  const gap = 16;
+  const cardW = (TABLE_W - gap * 2) / 3;
   const s = data.summary;
   const cards = [
     {
       label: '实时 GPA（满分 4.00）',
       value: fmtNum(s.gpa),
-      sub: `计入 ${s.courseCount} 门 · ${s.totalCredits} 学分`,
-      accent: '#1b5e96',
+      sub: `计入 ${s.courseCount} 门 · ${fmtNum(s.totalCredits, 1)} 学分`,
+      ranks: `年 ${fmtRank(s.gpaRankGrade, s.totalInGrade)} · 班 ${fmtRank(s.gpaRankClass, s.totalInClass)} · 专 ${fmtRank(s.gpaRankMajor, s.totalInMajor)}`,
+      accent: '#2f5aa8',
     },
     {
       label: '加权均分',
       value: fmtNum(s.weightedAvg),
       sub: s.hasRetake ? `含 ${s.retakeCourseCount} 门重修标记` : '无重修标记',
-      accent: '#2c7a7b',
+      ranks: `年 ${fmtRank(s.avgRankGrade, s.totalInGrade)} · 班 ${fmtRank(s.avgRankClass, s.totalInClass)} · 专 ${fmtRank(s.avgRankMajor, s.totalInMajor)}`,
+      accent: '#b87316',
     },
     {
-      label: 'GPA 排名',
-      value: fmtRank(s.gpaRankGrade, s.totalInGrade),
-      sub: `班 ${fmtRank(s.gpaRankClass, s.totalInClass)} · 专 ${fmtRank(s.gpaRankMajor, s.totalInMajor)}`,
-      accent: '#b7791f',
-    },
-    {
-      label: '均分排名',
-      value: fmtRank(s.avgRankGrade, s.totalInGrade),
-      sub: `班 ${fmtRank(s.avgRankClass, s.totalInClass)} · 专 ${fmtRank(s.avgRankMajor, s.totalInMajor)}`,
-      accent: '#5a67d8',
+      label: '算术均分（不加权）',
+      value: fmtNum(s.simpleAvg),
+      sub: '各计入课程分值等权平均',
+      ranks: `年 ${fmtRank(s.simpleAvgRankGrade, s.totalInGrade)} · 班 ${fmtRank(s.simpleAvgRankClass, s.totalInClass)} · 专 ${fmtRank(s.simpleAvgRankMajor, s.totalInMajor)}`,
+      accent: '#2e7d5b',
     },
   ];
   cards.forEach((c, idx) => {
@@ -201,13 +198,16 @@ export async function renderTranscriptImage(data: TranscriptPayload): Promise<st
 
     ctx.fillStyle = '#64748b';
     ctx.font = `500 14px ${FONT}`;
-    ctx.fillText(c.label, cx + 18, y + 32);
+    ctx.fillText(c.label, cx + 18, y + 30);
     ctx.fillStyle = '#0f172a';
-    ctx.font = `700 ${idx < 2 ? 36 : 22}px ${FONT}`;
-    ctx.fillText(ellipsize(ctx, c.value, cardW - 36), cx + 18, y + (idx < 2 ? 80 : 72));
+    ctx.font = `700 34px ${FONT}`;
+    ctx.fillText(ellipsize(ctx, c.value, cardW - 36), cx + 18, y + 72);
     ctx.fillStyle = '#64748b';
-    ctx.font = `400 13px ${FONT}`;
-    ctx.fillText(ellipsize(ctx, c.sub, cardW - 36), cx + 18, y + 108);
+    ctx.font = `400 12px ${FONT}`;
+    ctx.fillText(ellipsize(ctx, c.sub, cardW - 36), cx + 18, y + 95);
+    ctx.fillStyle = '#334155';
+    ctx.font = `500 12px ${FONT}`;
+    ctx.fillText(ellipsize(ctx, c.ranks, cardW - 36), cx + 18, y + 115);
   });
 
   // 表格区域
